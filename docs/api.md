@@ -102,6 +102,14 @@ Když `response.ok` je `false`, zobrazte `message` první položky v `uuAppError
 * **Poznámka:** Deaktivované sportoviště se nevrací ve `venue/list`; kurty, hodnocení a rezervace zůstávají. Opakované volání se stejnou hodnotou nic nemění. `reservation/create` (S2) musí deaktivované sportoviště odmítnout.
 * **Chyby:** `venue/setActive/invalidDtoIn` (400), `notAuthenticated` (401), `notAuthorized` (403 – není vlastník), `venue/setActive/venueDoesNotExist` (404), varování `venue/setActive/unsupportedKeys`.
 
+### `POST venue/update`
+* **Popis:** Úprava sportoviště (BUC Správce upraví sportoviště). Posílají se jen měněné údaje.
+* **Práva:** Správce (role `PLAYER` + `MANAGER`), který sportoviště založil.
+* **dtoIn (JSON):** `id` (UUID) a alespoň jedno z: `name`, `address`, `city` (stejné limity jako u `venue/create`), `description` (řetězec do 2000 znaků; `""` nebo `null` popis smaže), `imageUrl` (nahraná fotka nebo fotka z galerie; `null` fotku odebere), `openingHoursList` (celá nová otevírací doba, 1–7 dní, nahradí stávající).
+* **dtoOut:** `id, managerId, name, address, city, description, imageUrl, createdAt, active, deactivatedAt, openingHoursList`.
+* **Pravidla:** Úprava a záznam do audit logu (`venue/update`, `details.changedKeys`) se uloží v jednom zápisu. Jméno + adresa + město musí zůstat unikátní. Změna otevírací doby nemění existující rezervace, platí pro nové. Upravit jde i deaktivované sportoviště.
+* **Chyby:** `venue/update/invalidDtoIn` (400, i když chybí všechny měněné údaje nebo fotka patří jinému uživateli), `notAuthenticated` (401), `notAuthorized` (403 – není vlastník nebo chybí role), `venue/update/venueDoesNotExist` (404), `venue/update/venueAlreadyExists` (409), varování `venue/update/unsupportedKeys`.
+
 ### `GET venue/listMine`
 * **Popis:** Přehled „Moje sportoviště“ (BUC Správce zobrazí svá sportoviště).
 * **Práva:** Správce (role `PLAYER` + `MANAGER`); vrací jen sportoviště přihlášeného správce.
@@ -276,6 +284,30 @@ Endpointy zajišťuje `reservation-service`.
   * Zrušení a záznam do audit logu (`reservation/cancel`) se uloží v jednom zápisu.
 * **Chyby:** `reservation/cancel/invalidDtoIn` (400), `reservation/cancel/cancellationTooLate` (400, `paramMap`: `startAt, cancellableUntil`), `reservation/cancel/notAuthenticated` (401), `reservation/cancel/notAuthorized` (403, cizí rezervace), `reservation/cancel/reservationDoesNotExist` (404), varování `reservation/cancel/unsupportedKeys`.
 
+### `POST reservation/update`
+* **Popis:** Hráč změní termín své rezervace (US 9).
+* **Práva:** Přihlášený hráč (role `PLAYER`), jen vlastní rezervaci.
+* **dtoIn (JSON):** `id` (UUID rezervace), `startAt`, `endAt` (ISO 8601 s časovou zónou). Kurt zůstává stejný.
+* **dtoOut:** `id, courtId, courtName, venueId, venueName, playerId, playerName, startAt, endAt, totalPrice, status` (`ACTIVE`), `createdAt`.
+* **Pravidla:**
+  * Změnit lze jen aktivní (`ACTIVE`) rezervaci, nejpozději 24 hodin před jejím **původním** začátkem (stejně jako `reservation/cancel`).
+  * Nový termín se kontroluje stejně jako u `reservation/create`: v budoucnosti, aktivní sportoviště, otevírací doba, celé hodiny od otevření, cena z ceníku.
+  * Cena se přepočítá podle ceníku. Vlastní původní termín se do překryvu nepočítá, jde tedy posunout i o hodinu.
+  * Změna a záznam do audit logu (`reservation/update`, v `details` původní i nový termín a cena) se uloží v jednom zápisu. Když mezitím proběhne zrušení, změna neprojde.
+* **Chyby:** `reservation/update/invalidDtoIn` (400), `reservation/update/changeTooLate` (400, `paramMap`: `startAt, changeableUntil`), `reservation/update/reservationInPast` (400), `reservation/update/outsideOpeningHours` (400), `reservation/update/priceNotSet` (400), `reservation/update/notAuthenticated` (401), `reservation/update/notAuthorized` (403, cizí rezervace), `reservation/update/reservationDoesNotExist` (404), `reservation/update/courtDoesNotExist` (404), `reservation/update/reservationNotActive` (409), `reservation/update/venueIsNotActive` (409), `reservation/update/slotNotAvailable` (409), varování `reservation/update/unsupportedKeys`.
+
+
+### `GET reservation/listMy`
+* **Popis:** Hráč zobrazí své rezervace, nadcházející i minulé (US 10).
+* **Práva:** Přihlášený hráč (role `PLAYER`), vrací jen vlastní rezervace.
+* **dtoIn (query):** `period` (nepovinné, `upcoming` nebo `past`), `pageIndex` (výchozí 0), `pageSize` (výchozí 20, nejvýše 100).
+* **dtoOut:** `itemList: [{ id, courtId, courtName, venueId, venueName, playerId, playerName, startAt, endAt, totalPrice, status, createdAt, cancelledAt }]`, `pageInfo: { pageIndex, pageSize, total }`.
+* **Pravidla:**
+  * `period=upcoming` vrací rezervace, které ještě neskončily (`endAt` je v budoucnosti), od nejbližší. Zrušené mezi nimi zůstávají se stavem `CANCELLED` a časem zrušení, aby hráč viděl, že termín zrušil; jejich slot je pro ostatní znovu volný.
+  * `period=past` vrací rezervace, které už skončily, od nejnovější. Zrušené mezi nimi jsou se stavem `CANCELLED` a časem zrušení.
+  * Bez `period` se vrací všechny rezervace hráče, nejnovější první.
+  * Stav `odehraná` samostatně neexistuje: je to aktivní rezervace, jejíž `endAt` už uplynul.
+* **Chyby:** `reservation/listMy/invalidDtoIn` (400), `reservation/listMy/notAuthenticated` (401), `reservation/listMy/notAuthorized` (403), varování `reservation/listMy/unsupportedKeys`.
 
 ## 7. Žádosti o roli správce (ManagerRequest)
 
@@ -330,7 +362,7 @@ Zajišťuje `auth-service`. Hráč požádá o roli správce a administrátor ž
 
 ### POST /api/managerRequest/approve
 
-**Popis:** Schválení žádosti. Žádost přejde do stavu `APPROVED` a žadatel dostane roli `MANAGER`. Obojí se provede v jedné transakci.
+**Popis:** Schválení žádosti. Žádost přejde do stavu `APPROVED`, žadatel dostane roli `MANAGER` a do audit logu se zapíše `managerRequest/approve` (`entityType: ManagerRequest`, `details.targetUserId`). Vše se provede v jedné transakci.
 
 **Práva:** Administrátor (role `ADMIN`).
 

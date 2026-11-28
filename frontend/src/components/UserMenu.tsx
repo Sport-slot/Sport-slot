@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Buildings, CaretDown,  ClipboardText, MagnifyingGlass, Plus, SignOut } from "@phosphor-icons/react";
+import { Buildings, CalendarCheck, CaretDown, ClipboardText, MagnifyingGlass, Plus, SignOut } from "@phosphor-icons/react";
 import type { CurrentUser } from "@/lib/api";
 import { initialsOf, logout, roleLabels } from "@/lib/auth";
 
@@ -110,6 +110,9 @@ export function UserMenu({ user, onOpen }: { user: CurrentUser; onOpen?: () => v
           <Link href="/venues" onClick={() => setOpen(false)} className={itemClass}>
             <MagnifyingGlass size={18} aria-hidden="true" /> Najít sportoviště
           </Link>
+          <Link href="/reservations" onClick={() => setOpen(false)} className={itemClass}>
+            <CalendarCheck size={18} aria-hidden="true" /> Moje rezervace
+          </Link>
           {isManager && (
             <>
               <Link href="/venues/mine" onClick={() => setOpen(false)} className={itemClass}>
@@ -122,7 +125,7 @@ export function UserMenu({ user, onOpen }: { user: CurrentUser; onOpen?: () => v
           )}
 
          {isAdmin && (
-              <Link href="/admin/audit-log" onClick={() => setOpen(false)} className={itemClass}>
+              <Link href="/admin/auditLog" onClick={() => setOpen(false)} className={itemClass}>
               <ClipboardText size={18} aria-hidden="true" /> Audit log
               </Link>
           )}
