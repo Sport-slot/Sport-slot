@@ -136,11 +136,10 @@ export function SiteHeader() {
               </Link>
             </>
           )}
-
           {user?.roles.includes("ADMIN") && (
-          <Link href="/admin/auditLog" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold hover:bg-surface">
-          <ClipboardText size={18} aria-hidden="true" /> Audit log
-              </Link>
+            <Link href="/admin/auditLog" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold hover:bg-surface">
+              <ClipboardText size={18} aria-hidden="true" /> Audit log
+            </Link>
           )}
         </div>
       </nav>

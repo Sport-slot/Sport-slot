@@ -123,13 +123,11 @@ export function UserMenu({ user, onOpen }: { user: CurrentUser; onOpen?: () => v
               </Link>
             </>
           )}
-
-         {isAdmin && (
-              <Link href="/admin/auditLog" onClick={() => setOpen(false)} className={itemClass}>
+          {isAdmin && (
+            <Link href="/admin/auditLog" onClick={() => setOpen(false)} className={itemClass}>
               <ClipboardText size={18} aria-hidden="true" /> Audit log
-              </Link>
+            </Link>
           )}
-
         </nav>
         <div className="mt-2 border-t border-line pt-2">
           <button type="button" onClick={logout} className={`${itemClass} w-full`}>

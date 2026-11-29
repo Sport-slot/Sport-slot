@@ -222,7 +222,7 @@ export async function signInWithGoogle(idToken: string): Promise<GoogleSignIn> {
 
 export type AuditLogItem = {
   id: string;
-  userId: string;
+  userId: string | null;
   action: string;
   entityType: string;
   entityId: string;
@@ -232,44 +232,27 @@ export type AuditLogItem = {
 
 export type AuditLogList = {
   itemList: AuditLogItem[];
-  pageInfo: {
-    pageIndex: number;
-    pageSize: number;
-    total: number;
-  };
+  pageInfo: { pageIndex: number; pageSize: number; total: number };
 };
 
-export async function getAuditLogList(
-  pageIndex = 0,
-  pageSize = 50,
-): Promise<AuditLogList> {
-  const query = new URLSearchParams({
-    pageIndex: String(pageIndex),
-    pageSize: String(pageSize),
-  });
+const auditPageSize = 100;
+const auditPageLimit = 50;
 
-  const response = await fetch(
-    `${apiBaseUrl}/audit/list?${query}`,
-    {
-      headers: {
-       ...authHeaders()
-      },
-    },
-  );
-
+export async function getAuditLogList(pageIndex = 0, pageSize = auditPageSize): Promise<AuditLogList> {
+  const query = new URLSearchParams({ pageIndex: String(pageIndex), pageSize: String(pageSize) });
+  const response = await fetch(`${apiBaseUrl}/audit/list?${query}`, { headers: authHeaders() });
   if (!response.ok) {
     throw await toApiError(response);
   }
-
   return (await response.json()) as AuditLogList;
 }
 
 export async function getAllAuditLogs(): Promise<AuditLogItem[]> {
   const all: AuditLogItem[] = [];
-  for (let pageIndex = 0; pageIndex < 50; pageIndex++) {
-    const data = await getAuditLogList(pageIndex, 100);
-    all.push(...data.itemList);
-    if (data.itemList.length === 0 || all.length >= data.pageInfo.total) break;
+  for (let pageIndex = 0; pageIndex < auditPageLimit; pageIndex++) {
+    const page = await getAuditLogList(pageIndex);
+    all.push(...page.itemList);
+    if (page.itemList.length === 0 || all.length >= page.pageInfo.total) break;
   }
   return all;
 }
