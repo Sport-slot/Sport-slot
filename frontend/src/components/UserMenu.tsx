@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Buildings, CalendarCheck, CaretDown, MagnifyingGlass, Plus, SignOut } from "@phosphor-icons/react";
+import { Buildings, CalendarCheck, CaretDown, ClipboardText, MagnifyingGlass, Plus, SignOut } from "@phosphor-icons/react";
 import type { CurrentUser } from "@/lib/api";
 import { initialsOf, logout, roleLabels } from "@/lib/auth";
 
@@ -41,6 +41,7 @@ export function UserMenu({ user, onOpen }: { user: CurrentUser; onOpen?: () => v
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const isManager = user.roles.includes("MANAGER");
+  const isAdmin = user.roles.includes("ADMIN");
   const firstName = user.name.trim().split(/\s+/)[0];
 
   useEffect(() => {
@@ -121,6 +122,11 @@ export function UserMenu({ user, onOpen }: { user: CurrentUser; onOpen?: () => v
                 <Plus size={18} aria-hidden="true" /> Přidat sportoviště
               </Link>
             </>
+          )}
+          {isAdmin && (
+            <Link href="/admin/auditLog" onClick={() => setOpen(false)} className={itemClass}>
+              <ClipboardText size={18} aria-hidden="true" /> Audit log
+            </Link>
           )}
         </nav>
         <div className="mt-2 border-t border-line pt-2">

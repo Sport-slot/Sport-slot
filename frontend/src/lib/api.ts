@@ -219,3 +219,40 @@ export async function signInWithGoogle(idToken: string): Promise<GoogleSignIn> {
   const { token, user } = (await response.json()) as GoogleSignIn;
   return { token, user };
 }
+
+export type AuditLogItem = {
+  id: string;
+  userId: string | null;
+  action: string;
+  entityType: string;
+  entityId: string;
+  details: unknown;
+  createdAt: string;
+};
+
+export type AuditLogList = {
+  itemList: AuditLogItem[];
+  pageInfo: { pageIndex: number; pageSize: number; total: number };
+};
+
+const auditPageSize = 100;
+const auditPageLimit = 50;
+
+export async function getAuditLogList(pageIndex = 0, pageSize = auditPageSize): Promise<AuditLogList> {
+  const query = new URLSearchParams({ pageIndex: String(pageIndex), pageSize: String(pageSize) });
+  const response = await fetch(`${apiBaseUrl}/audit/list?${query}`, { headers: authHeaders() });
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+  return (await response.json()) as AuditLogList;
+}
+
+export async function getAllAuditLogs(): Promise<AuditLogItem[]> {
+  const all: AuditLogItem[] = [];
+  for (let pageIndex = 0; pageIndex < auditPageLimit; pageIndex++) {
+    const page = await getAuditLogList(pageIndex);
+    all.push(...page.itemList);
+    if (page.itemList.length === 0 || all.length >= page.pageInfo.total) break;
+  }
+  return all;
+}
