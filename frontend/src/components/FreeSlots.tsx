@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { ArrowClockwise, CaretLeft, CaretRight, CheckCircle, CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import { ApiError, type DayOfWeek } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -105,7 +106,7 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
   }
 
   const dates = Array.from({ length: stripDays }, (_, index) => addDays(stripStart, index));
-  const priceRules = rules?.courtId === courtId ? rules.items : [];
+  const priceRules = rules?.courtId === courtId ? rules.items : null;
   const court = courts.find((item) => item.id === courtId) ?? courts[0];
   const availability = state.status === "done" ? state.availability : null;
   const navButton = "hidden size-11 shrink-0 items-center justify-center rounded-full border border-line transition-colors hover:border-foreground disabled:pointer-events-none disabled:opacity-35 sm:flex";
@@ -176,7 +177,7 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
         {state.status === "done" && (
           <DaySlots
             availability={state.availability}
-            rules={priceRules}
+            rules={priceRules ?? []}
             range={range}
             onSelect={(index) => setRange(selectSlot(state.availability.slotList, range, index))}
           />
@@ -293,7 +294,7 @@ function ReservationSummary({
 }: {
   court: Court;
   availability: CourtAvailability | null;
-  rules: PriceRule[];
+  rules: PriceRule[] | null;
   range: SlotRange | null;
   onClear: () => void;
   onBooked: () => void;
@@ -302,11 +303,21 @@ function ReservationSummary({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [booked, setBooked] = useState<CreatedReservation | null>(null);
+  const [shownRange, setShownRange] = useState(range);
+
+  if (range !== shownRange) {
+    setShownRange(range);
+    if (range) {
+      setError(null);
+      setBooked(null);
+    }
+  }
 
   const slots = availability && range ? availability.slotList.slice(range.from, range.to + 1) : [];
   const dayOfWeek = availability?.dayOfWeek;
-  const prices = dayOfWeek === undefined ? [] : slots.map((slot) => priceAt(rules, dayOfWeek, slot.startTime));
-  const total = prices.every((price): price is number => price !== undefined) ? prices.reduce((sum, price) => sum + price, 0) : undefined;
+  const prices = dayOfWeek === undefined || rules === null ? [] : slots.map((slot) => priceAt(rules, dayOfWeek, slot.startTime));
+  const total = rules !== null && prices.every((price): price is number => price !== undefined) ? prices.reduce((sum, price) => sum + price, 0) : undefined;
+  const hasFreeSlot = availability?.slotList.some((slot) => slot.free) ?? false;
 
   async function book() {
     if (!user) {
@@ -324,6 +335,9 @@ function ReservationSummary({
         openLogin(loginReason);
       } else if (caught instanceof ApiError && caught.code.endsWith("slotNotAvailable")) {
         setError("Tenhle termín už není volný. Výběr jsme zrušili a termíny aktualizujeme.");
+        onBooked();
+      } else if (caught instanceof ApiError && caught.code.endsWith("reservationInPast")) {
+        setError("Tenhle termín už začal. Výběr jsme zrušili a termíny aktualizujeme.");
         onBooked();
       } else if (caught instanceof ApiError && caught.status === 404) {
         setError("Kurt už není k dispozici. Termíny aktualizujeme.");
@@ -354,18 +368,19 @@ function ReservationSummary({
             <p>{court.name} · {formatReservationDate(booked.startAt)}, {formatTimeRange(booked.startAt, booked.endAt)}</p>
             <p>Celková cena: {formatPrice(booked.totalPrice)}</p>
             <p className="break-all text-xs">Číslo rezervace: {booked.id}</p>
+            <Link href="/reservations" className="mt-2 font-semibold underline underline-offset-4">Zobrazit moje rezervace</Link>
           </div>
         </div>
       )}
 
       {availability && slots.length > 0 && (
-        <div className="rounded-2xl border border-line p-5 sm:p-6">
+        <div className="sticky bottom-4 z-10 rounded-2xl border border-line bg-page p-5 shadow-[0_20px_40px_-24px_rgba(23,59,43,.45)] sm:p-6">
           <p className="text-sm text-muted">{court.name} · {longDate(availability.date)}</p>
           <p className="mt-1 font-semibold tabular-nums">
             {slots[0].startTime}–{slots[slots.length - 1].endTime} <span className="text-sm font-normal text-muted">({slots.length} h)</span>
           </p>
           <p className="mt-2 text-sm text-muted">
-            {total !== undefined ? `Orientační cena: ${formatPrice(total)}` : "Pro některou hodinu chybí cena v ceníku. Rezervaci nelze potvrdit."}
+            {rules === null ? "Načítám cenu…" : total !== undefined ? `Orientační cena: ${formatPrice(total)}` : "Pro některou hodinu chybí cena v ceníku. Rezervaci nelze potvrdit."}
           </p>
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" disabled={pending} onClick={onClear} className="button button-outline">
@@ -379,7 +394,7 @@ function ReservationSummary({
         </div>
       )}
 
-      {availability && slots.length === 0 && !booked && (
+      {hasFreeSlot && slots.length === 0 && !booked && (
         <p className="text-sm text-muted">Vyberte volné hodiny za sebou. Kliknutím na sousední volnou hodinu výběr prodloužíte.</p>
       )}
     </div>

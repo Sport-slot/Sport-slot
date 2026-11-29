@@ -99,7 +99,6 @@ export async function getCourtAvailability(courtId: string, date: string): Promi
 
 export type SlotRange = { from: number; to: number };
 
-// Klik na volnou hodinu přilehlou k výběru ho prodlouží; jinak začne nový výběr.
 export function selectSlot(slots: CourtSlot[], range: SlotRange | null, index: number): SlotRange {
   if (range && index === range.from - 1 && slots[index].endAt === slots[range.from].startAt) {
     return { from: index, to: range.to };

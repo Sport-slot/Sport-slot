@@ -183,4 +183,24 @@ describe("FreeSlots", () => {
     expect(api.getCourtAvailability).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("button", { name: "Potvrdit rezervaci" })).toBeNull();
   });
+
+  it("clears an old error and links to my reservations after a later booking", async () => {
+    api.user = { roles: ["PLAYER"] };
+    api.getCourtAvailability.mockImplementation(async (courtId: string, date: string) => twoFreeHours(courtId, date));
+    api.createReservation
+      .mockRejectedValueOnce(new ApiError(400, "reservation/create/reservationInPast", "Termín už začal."))
+      .mockResolvedValueOnce({ id: "r-2", courtId: "c1", startAt: "2099-01-05T09:00:00.000Z", endAt: "2099-01-05T10:00:00.000Z", totalPrice: 450, status: "ACTIVE" });
+    const user = userEvent.setup();
+    render(<FreeSlots courts={courts} />);
+
+    await user.click(await screen.findByRole("button", { name: /09:00–10:00/ }));
+    await user.click(screen.getByRole("button", { name: "Potvrdit rezervaci" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Tenhle termín už začal");
+
+    await user.click(await screen.findByRole("button", { name: /10:00–11:00/ }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Potvrdit rezervaci" }));
+
+    expect((await screen.findByRole("link", { name: "Zobrazit moje rezervace" })).getAttribute("href")).toBe("/reservations");
+  });
 });
