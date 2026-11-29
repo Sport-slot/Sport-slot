@@ -78,11 +78,11 @@ Během odesílání je potvrzovací tlačítko deaktivované (text „Rušíme�
 ## 7. Časová pásma
 
 - Datum a čas rezervace se hráči zobrazují v časovém pásmu `Europe/Prague`.
-- Dostupnost akce se určuje podle `startAt` z API (funkce `canCancel()` porovnává `startAt` s aktuálním časem minus 24 h). Konečné rozhodnutí vždy dělá backend (`cancellationTooLate`), proto frontend počítá s chybou i u tlačítka, které bylo na obrazovce ještě dostupné.
+- Dostupnost akce se určuje podle `startAt` z API (funkce `canCancel()` nabídne zrušení, jen když je rezervace `ACTIVE` a aktuální čas je dřív než `startAt` minus 24 h). Konečné rozhodnutí vždy dělá backend (`cancellationTooLate`), proto frontend počítá s chybou i u tlačítka, které bylo na obrazovce ještě dostupné.
 
 ## 8. Akceptační kritéria
 
-- [ ] U aktivní rezervace s začátkem za více než 24 hodin je dostupná akce „Zrušit rezervaci“.
+- [ ] U aktivní rezervace se začátkem za více než 24 hodin je dostupná akce „Zrušit rezervaci“.
 - [ ] U rezervace do 24 hodin před začátkem se akce nenabízí a hráč vidí důvod.
 - [ ] Zrušená rezervace nenabízí akci zrušení.
 - [ ] Před zrušením se zobrazí potvrzovací dialog s údaji o rezervaci.
