@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowClockwise, CaretLeft, CaretRight, CheckCircle, CircleNotch, WarningCircle } from "@phosphor-icons/react";
+import { ArrowClockwise, CalendarCheck, CaretLeft, CaretRight, CheckCircle, CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import { ApiError, type DayOfWeek } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { addDays, dayOfWeekOf, getCourtAvailability, pragueToday, selectSlot, type CourtAvailability, type CourtSlot, type SlotRange } from "@/lib/courts";
+import { addDays, dayOfWeekOf, getCourtAvailability, pragueToday, type CourtAvailability, type CourtSlot } from "@/lib/courts";
 import { formatPrice, listPriceRules, type PriceRule } from "@/lib/priceRules";
 import { createReservation, formatReservationDate, formatTimeRange, type CreatedReservation } from "@/lib/reservations";
 import type { Court } from "@/lib/venues";
@@ -14,6 +14,13 @@ type LoadState =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "done"; availability: CourtAvailability };
+
+type Booking = {
+  court: Court;
+  date: string;
+  dayOfWeek: DayOfWeek;
+  slots: CourtSlot[];
+};
 
 const stripDays = 14;
 const shortDayNames: Record<DayOfWeek, string> = { 1: "Po", 2: "Út", 3: "St", 4: "Čt", 5: "Pá", 6: "So", 7: "Ne" };
@@ -40,6 +47,15 @@ function priceAt(rules: PriceRule[], dayOfWeek: DayOfWeek, startTime: string): n
   return rules.find((rule) => rule.dayOfWeek === dayOfWeek && rule.startTime <= startTime && startTime < rule.endTime)?.pricePerHour;
 }
 
+function freeRunFrom(slots: CourtSlot[], index: number): CourtSlot[] {
+  const run = [slots[index]];
+  for (let next = index + 1; next < slots.length; next++) {
+    if (!slots[next].free || slots[next].startAt !== run[run.length - 1].endAt) break;
+    run.push(slots[next]);
+  }
+  return run;
+}
+
 export function FreeSlots({ courts }: { courts: Court[] }) {
   const [today] = useState(pragueToday);
   const [courtId, setCourtId] = useState(courts[0].id);
@@ -48,7 +64,7 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [rules, setRules] = useState<{ courtId: string; items: PriceRule[] } | null>(null);
-  const [range, setRange] = useState<SlotRange | null>(null);
+  const [booking, setBooking] = useState<Booking | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -85,16 +101,15 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
 
   function pickCourt(id: string) {
     setCourtId(id);
-    setRange(null);
+    setBooking(null);
   }
 
   function pickDate(day: string) {
     setDate(day);
-    setRange(null);
+    setBooking(null);
   }
 
-  function reload() {
-    setRange(null);
+  function refresh() {
     setAttempt((count) => count + 1);
   }
 
@@ -105,10 +120,13 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
     pickDate(start);
   }
 
+  function openBooking(availability: CourtAvailability, index: number) {
+    setBooking({ court, date: availability.date, dayOfWeek: availability.dayOfWeek, slots: freeRunFrom(availability.slotList, index) });
+  }
+
   const dates = Array.from({ length: stripDays }, (_, index) => addDays(stripStart, index));
   const priceRules = rules?.courtId === courtId ? rules.items : null;
   const court = courts.find((item) => item.id === courtId) ?? courts[0];
-  const availability = state.status === "done" ? state.availability : null;
   const navButton = "hidden size-11 shrink-0 items-center justify-center rounded-full border border-line transition-colors hover:border-foreground disabled:pointer-events-none disabled:opacity-35 sm:flex";
 
   return (
@@ -169,7 +187,7 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
         {state.status === "error" && (
           <div role="alert" className="flex flex-wrap items-center gap-4 rounded-xl border border-line p-4 text-sm">
             <p className="flex-1">{state.message}</p>
-            <button type="button" onClick={reload} className="button button-outline min-h-11 gap-2 px-4 py-2">
+            <button type="button" onClick={refresh} className="button button-outline min-h-11 gap-2 px-4 py-2">
               Zkusit znovu <ArrowClockwise size={16} aria-hidden="true" />
             </button>
           </div>
@@ -178,21 +196,21 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
           <DaySlots
             availability={state.availability}
             rules={priceRules ?? []}
-            range={range}
-            onSelect={(index) => setRange(selectSlot(state.availability.slotList, range, index))}
+            selectedStartAt={booking?.slots[0].startAt ?? null}
+            onSelect={(index) => openBooking(state.availability, index)}
           />
         )}
       </div>
 
-      <ReservationSummary
-        key={`${courtId}-${date}`}
-        court={court}
-        availability={availability}
-        rules={priceRules}
-        range={range}
-        onClear={() => setRange(null)}
-        onBooked={reload}
-      />
+      {booking && (
+        <BookingDialog
+          key={`${booking.court.id}-${booking.slots[0].startAt}`}
+          booking={booking}
+          rules={priceRules}
+          onClose={() => setBooking(null)}
+          onAvailabilityChanged={refresh}
+        />
+      )}
     </section>
   );
 }
@@ -205,12 +223,12 @@ function slotState(slot: CourtSlot, now: number): "free" | "taken" | "past" {
 function DaySlots({
   availability,
   rules,
-  range,
+  selectedStartAt,
   onSelect,
 }: {
   availability: CourtAvailability;
   rules: PriceRule[];
-  range: SlotRange | null;
+  selectedStartAt: string | null;
   onSelect: (index: number) => void;
 }) {
   const now = Date.now();
@@ -247,11 +265,11 @@ function DaySlots({
                 const index = availability.slotList.indexOf(slot);
                 const current = slotState(slot, now);
                 const price = priceAt(rules, availability.dayOfWeek, slot.startTime);
-                const selected = range !== null && index >= range.from && index <= range.to;
+                const selected = slot.startAt === selectedStartAt;
                 const tone = selected
                   ? "border-foreground bg-foreground text-page"
                   : current === "free"
-                    ? "border-brand-500 bg-ball text-brand-900"
+                    ? "border-brand-500 bg-ball text-brand-900 hover:border-brand-900"
                     : current === "taken"
                       ? "border-line bg-surface text-muted"
                       : "border-dashed border-line text-muted/70";
@@ -267,7 +285,7 @@ function DaySlots({
                 return (
                   <li key={slot.startAt}>
                     {current === "free" ? (
-                      <button type="button" aria-pressed={selected} onClick={() => onSelect(index)} className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors ${tone}`}>
+                      <button type="button" aria-haspopup="dialog" onClick={() => onSelect(index)} className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors ${tone}`}>
                         {content}
                       </button>
                     ) : (
@@ -280,68 +298,72 @@ function DaySlots({
           </div>
         ))}
       </div>
+      {freeCount > 0 && <p className="mt-6 text-sm text-muted">Klikněte na volnou hodinu. Délku rezervace zvolíte v dalším kroku.</p>}
     </>
   );
 }
 
-function ReservationSummary({
-  court,
-  availability,
+function BookingDialog({
+  booking,
   rules,
-  range,
-  onClear,
-  onBooked,
+  onClose,
+  onAvailabilityChanged,
 }: {
-  court: Court;
-  availability: CourtAvailability | null;
+  booking: Booking;
   rules: PriceRule[] | null;
-  range: SlotRange | null;
-  onClear: () => void;
-  onBooked: () => void;
+  onClose: () => void;
+  onAvailabilityChanged: () => void;
 }) {
   const { user, loading, openLogin } = useAuth();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [hours, setHours] = useState(1);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
   const [booked, setBooked] = useState<CreatedReservation | null>(null);
-  const [shownRange, setShownRange] = useState(range);
 
-  if (range !== shownRange) {
-    setShownRange(range);
-    if (range) {
-      setError(null);
-      setBooked(null);
-    }
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
+  const slots = booking.slots.slice(0, hours);
+  const prices = rules === null ? [] : slots.map((slot) => priceAt(rules, booking.dayOfWeek, slot.startTime));
+  const total = rules !== null && prices.every((price): price is number => price !== undefined) ? prices.reduce((sum, price) => sum + price, 0) : undefined;
+  const titleId = "booking-dialog-title";
+
+  function close() {
+    dialogRef.current?.close();
   }
 
-  const slots = availability && range ? availability.slotList.slice(range.from, range.to + 1) : [];
-  const dayOfWeek = availability?.dayOfWeek;
-  const prices = dayOfWeek === undefined || rules === null ? [] : slots.map((slot) => priceAt(rules, dayOfWeek, slot.startTime));
-  const total = rules !== null && prices.every((price): price is number => price !== undefined) ? prices.reduce((sum, price) => sum + price, 0) : undefined;
-  const hasFreeSlot = availability?.slotList.some((slot) => slot.free) ?? false;
+  function markStale(message: string) {
+    setError(message);
+    setStale(true);
+    onAvailabilityChanged();
+  }
 
   async function book() {
     if (!user) {
+      close();
       openLogin(loginReason);
       return;
     }
     setPending(true);
     setError(null);
     try {
-      const result = await createReservation({ courtId: court.id, startAt: slots[0].startAt, endAt: slots[slots.length - 1].endAt });
+      const result = await createReservation({ courtId: booking.court.id, startAt: slots[0].startAt, endAt: slots[slots.length - 1].endAt });
       setBooked(result);
-      onBooked();
+      onAvailabilityChanged();
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
+        close();
         openLogin(loginReason);
       } else if (caught instanceof ApiError && caught.code.endsWith("slotNotAvailable")) {
-        setError("Tenhle termín už není volný. Výběr jsme zrušili a termíny aktualizujeme.");
-        onBooked();
+        markStale("Tenhle termín už není volný. Termíny jsme aktualizovali, vyberte prosím jiný.");
       } else if (caught instanceof ApiError && caught.code.endsWith("reservationInPast")) {
-        setError("Tenhle termín už začal. Výběr jsme zrušili a termíny aktualizujeme.");
-        onBooked();
+        markStale("Tenhle termín už začal. Termíny jsme aktualizovali, vyberte prosím jiný.");
       } else if (caught instanceof ApiError && caught.status === 404) {
-        setError("Kurt už není k dispozici. Termíny aktualizujeme.");
-        onBooked();
+        markStale("Kurt už není k dispozici. Termíny jsme aktualizovali.");
       } else if (caught instanceof ApiError && caught.status < 500) {
         setError(caught.message);
       } else {
@@ -353,50 +375,97 @@ function ReservationSummary({
   }
 
   return (
-    <div className="mt-6 grid gap-4">
-      {error && (
-        <p role="alert" className="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
-          <WarningCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{error}
-        </p>
-      )}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onCancel={(event) => {
+        if (pending) event.preventDefault();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !pending) close();
+      }}
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line bg-page p-0 text-left text-foreground shadow-[0_40px_120px_-40px_rgba(10,30,20,.7)] backdrop:bg-brand-900/55 backdrop:backdrop-blur-sm"
+    >
+      {booked ? (
+        <div role="status" className="p-6 sm:p-7">
+          <span className="flex size-11 items-center justify-center rounded-xl bg-ball text-brand-900">
+            <CheckCircle size={22} aria-hidden="true" />
+          </span>
+          <h2 id={titleId} className="mt-4 font-display text-xl font-semibold">Rezervace je vytvořená</h2>
+          <ul className="mt-3 grid gap-1 text-sm leading-relaxed text-muted">
+            <li className="font-semibold text-foreground">{booking.court.name}</li>
+            <li>{formatReservationDate(booked.startAt)}, {formatTimeRange(booked.startAt, booked.endAt)}</li>
+            <li>Celková cena: {formatPrice(booked.totalPrice)}</li>
+            <li className="break-all text-xs">Číslo rezervace: {booked.id}</li>
+          </ul>
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={close} className="button button-outline">Zavřít</button>
+            <Link href="/reservations" className="button button-dark">Zobrazit moje rezervace</Link>
+          </div>
+        </div>
+      ) : (
+        <div className="p-6 sm:p-7">
+          <span className="flex size-11 items-center justify-center rounded-xl bg-ball text-brand-900">
+            <CalendarCheck size={22} aria-hidden="true" />
+          </span>
+          <h2 id={titleId} className="mt-4 font-display text-xl font-semibold">Potvrdit rezervaci</h2>
+          <p className="mt-2 text-sm text-muted">{booking.court.name} · {longDate(booking.date)}</p>
 
-      {booked && (
-        <div role="status" className="flex gap-3 rounded-2xl border border-brand-500 bg-ball p-5 text-brand-900 sm:p-6">
-          <CheckCircle size={22} className="mt-0.5 shrink-0" aria-hidden="true" />
-          <div className="grid gap-1 text-sm leading-relaxed">
-            <p className="font-semibold">Rezervace je vytvořená.</p>
-            <p>{court.name} · {formatReservationDate(booked.startAt)}, {formatTimeRange(booked.startAt, booked.endAt)}</p>
-            <p>Celková cena: {formatPrice(booked.totalPrice)}</p>
-            <p className="break-all text-xs">Číslo rezervace: {booked.id}</p>
-            <Link href="/reservations" className="mt-2 font-semibold underline underline-offset-4">Zobrazit moje rezervace</Link>
+          <dl className="mt-5 grid gap-3 rounded-xl border border-line p-4 text-sm">
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-muted">Čas</dt>
+              <dd className="font-semibold tabular-nums">{slots[0].startTime}–{slots[slots.length - 1].endTime}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-muted">{booking.slots.length > 1 ? <label htmlFor="booking-hours">Délka</label> : "Délka"}</dt>
+              <dd>
+                {booking.slots.length > 1 ? (
+                  <select
+                    id="booking-hours"
+                    value={hours}
+                    disabled={pending || stale}
+                    onChange={(event) => setHours(Number(event.target.value))}
+                    className="min-h-11 rounded-xl border border-line bg-page px-3 py-2 font-semibold"
+                  >
+                    {booking.slots.map((slot, index) => (
+                      <option key={slot.startAt} value={index + 1}>{index + 1} h (do {slot.endTime})</option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="font-semibold">1 h</span>
+                )}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 border-t border-line pt-3">
+              <dt className="text-muted">Orientační cena</dt>
+              <dd className="font-semibold tabular-nums">{rules === null ? "Načítám…" : total !== undefined ? formatPrice(total) : "Chybí v ceníku"}</dd>
+            </div>
+          </dl>
+
+          {rules !== null && total === undefined && !stale && (
+            <p className="mt-3 text-sm text-muted">Pro některou hodinu chybí cena v ceníku, rezervaci proto nelze potvrdit. Zkuste kratší délku.</p>
+          )}
+
+          {error && (
+            <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
+              <WarningCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{error}
+            </p>
+          )}
+
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" disabled={pending} onClick={close} className="button button-outline">
+              {stale ? "Vybrat jiný termín" : "Zavřít"}
+            </button>
+            {!stale && (
+              <button type="button" disabled={pending || loading || total === undefined} onClick={() => void book()} className="button button-primary gap-2 disabled:cursor-not-allowed disabled:opacity-70">
+                {pending && <CircleNotch size={17} className="animate-spin" aria-hidden="true" />}
+                {pending ? "Rezervujeme…" : "Potvrdit rezervaci"}
+              </button>
+            )}
           </div>
         </div>
       )}
-
-      {availability && slots.length > 0 && (
-        <div className="sticky bottom-4 z-10 rounded-2xl border border-line bg-page p-5 shadow-[0_20px_40px_-24px_rgba(23,59,43,.45)] sm:p-6">
-          <p className="text-sm text-muted">{court.name} · {longDate(availability.date)}</p>
-          <p className="mt-1 font-semibold tabular-nums">
-            {slots[0].startTime}–{slots[slots.length - 1].endTime} <span className="text-sm font-normal text-muted">({slots.length} h)</span>
-          </p>
-          <p className="mt-2 text-sm text-muted">
-            {rules === null ? "Načítám cenu…" : total !== undefined ? `Orientační cena: ${formatPrice(total)}` : "Pro některou hodinu chybí cena v ceníku. Rezervaci nelze potvrdit."}
-          </p>
-          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button type="button" disabled={pending} onClick={onClear} className="button button-outline">
-              Zrušit výběr
-            </button>
-            <button type="button" disabled={pending || loading || total === undefined} onClick={() => void book()} className="button button-primary gap-2 disabled:cursor-wait disabled:opacity-70">
-              {pending && <CircleNotch size={17} className="animate-spin" aria-hidden="true" />}
-              {pending ? "Rezervujeme…" : "Potvrdit rezervaci"}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {hasFreeSlot && slots.length === 0 && !booked && (
-        <p className="text-sm text-muted">Vyberte volné hodiny za sebou. Kliknutím na sousední volnou hodinu výběr prodloužíte.</p>
-      )}
-    </div>
+    </dialog>
   );
 }
