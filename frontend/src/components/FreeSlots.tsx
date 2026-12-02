@@ -65,6 +65,8 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [rules, setRules] = useState<{ courtId: string; items: PriceRule[] } | null>(null);
   const [booking, setBooking] = useState<Booking | null>(null);
+  const [selectedHours, setSelectedHours] = useState(1);
+  const [bookingDone, setBookingDone] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -122,6 +124,8 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
 
   function openBooking(availability: CourtAvailability, index: number) {
     setBooking({ court, date: availability.date, dayOfWeek: availability.dayOfWeek, slots: freeRunFrom(availability.slotList, index) });
+    setSelectedHours(1);
+    setBookingDone(false);
   }
 
   const dates = Array.from({ length: stripDays }, (_, index) => addDays(stripStart, index));
@@ -196,7 +200,7 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
           <DaySlots
             availability={state.availability}
             rules={priceRules ?? []}
-            selectedStartAt={booking?.slots[0].startAt ?? null}
+            selectedStartAts={booking && !bookingDone ? booking.slots.slice(0, selectedHours).map((slot) => slot.startAt) : []}
             onSelect={(index) => openBooking(state.availability, index)}
           />
         )}
@@ -207,6 +211,8 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
           key={`${booking.court.id}-${booking.slots[0].startAt}`}
           booking={booking}
           rules={priceRules}
+          onHoursChange={setSelectedHours}
+          onBooked={() => setBookingDone(true)}
           onClose={() => setBooking(null)}
           onAvailabilityChanged={refresh}
         />
@@ -223,12 +229,12 @@ function slotState(slot: CourtSlot, now: number): "free" | "taken" | "past" {
 function DaySlots({
   availability,
   rules,
-  selectedStartAt,
+  selectedStartAts,
   onSelect,
 }: {
   availability: CourtAvailability;
   rules: PriceRule[];
-  selectedStartAt: string | null;
+  selectedStartAts: string[];
   onSelect: (index: number) => void;
 }) {
   const now = Date.now();
@@ -265,7 +271,7 @@ function DaySlots({
                 const index = availability.slotList.indexOf(slot);
                 const current = slotState(slot, now);
                 const price = priceAt(rules, availability.dayOfWeek, slot.startTime);
-                const selected = slot.startAt === selectedStartAt;
+                const selected = selectedStartAts.includes(slot.startAt);
                 const tone = selected
                   ? "border-foreground bg-foreground text-page"
                   : current === "free"
@@ -306,11 +312,15 @@ function DaySlots({
 function BookingDialog({
   booking,
   rules,
+  onHoursChange,
+  onBooked,
   onClose,
   onAvailabilityChanged,
 }: {
   booking: Booking;
   rules: PriceRule[] | null;
+  onHoursChange: (hours: number) => void;
+  onBooked: () => void;
   onClose: () => void;
   onAvailabilityChanged: () => void;
 }) {
@@ -353,6 +363,7 @@ function BookingDialog({
     try {
       const result = await createReservation({ courtId: booking.court.id, startAt: slots[0].startAt, endAt: slots[slots.length - 1].endAt });
       setBooked(result);
+      onBooked();
       onAvailabilityChanged();
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
@@ -425,7 +436,11 @@ function BookingDialog({
                     id="booking-hours"
                     value={hours}
                     disabled={pending || stale}
-                    onChange={(event) => setHours(Number(event.target.value))}
+                    onChange={(event) => {
+                      const next = Number(event.target.value);
+                      setHours(next);
+                      onHoursChange(next);
+                    }}
                     className="min-h-11 rounded-xl border border-line bg-page px-3 py-2 font-semibold"
                   >
                     {booking.slots.map((slot, index) => (
