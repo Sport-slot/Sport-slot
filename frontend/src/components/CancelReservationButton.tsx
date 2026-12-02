@@ -47,7 +47,7 @@ export function CancelReservationButton({
 
   return (
     <>
-      <button ref={triggerRef} type="button" onClick={openDialog} aria-label={`Zrušit rezervaci: ${venueLabel}, ${courtLabel}, ${dateLabel}, ${timeLabel}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40">
+      <button ref={triggerRef} type="button" onClick={openDialog} aria-label={`Zrušit rezervaci: ${venueLabel}, ${courtLabel}, ${dateLabel}, ${timeLabel}`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-red-200 px-4 text-sm font-semibold text-red-700 transition-colors hover:border-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40">
         <XCircle size={16} aria-hidden="true" /> Zrušit rezervaci
       </button>
 

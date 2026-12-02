@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Api from "@/lib/api";
@@ -55,7 +55,7 @@ describe("AuditLog", () => {
 
     expect(screen.getByText("r1")).toBeTruthy();
     expect(screen.queryByText("r2")).toBeNull();
-    expect(screen.getByText("Zobrazeno 1 z 2 záznamů")).toBeTruthy();
+    expect(screen.getByText(/^Zobrazeno 1 z 2 záznamů/)).toBeTruthy();
   });
 
   it("rejects a period that ends before it starts", async () => {
@@ -69,5 +69,39 @@ describe("AuditLog", () => {
     await user.click(screen.getByRole("button", { name: "Filtrovat" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain("Datum „od“");
+  });
+
+  it("shows readable action labels and expands record details", async () => {
+    api.getAllAuditLogs.mockResolvedValue([
+      record({ id: "a1", details: { courtId: "c1", totalPrice: 450 } }),
+      record({ id: "a2", action: "court/delete", entityType: "Court", entityId: "c9" }),
+    ]);
+    const user = userEvent.setup();
+    render(<AuditLog />);
+
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText("Vytvoření rezervace")).toBeTruthy();
+    expect(within(table).getByText("Odebrání kurtu")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /Detail/ })).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: /Detail/ }));
+    expect(screen.getByText("totalPrice")).toBeTruthy();
+    expect(screen.getByText("450")).toBeTruthy();
+  });
+
+  it("filters by object type", async () => {
+    api.getAllAuditLogs.mockResolvedValue([
+      record({ id: "a1", entityId: "r1" }),
+      record({ id: "a2", action: "court/delete", entityType: "Court", entityId: "c9" }),
+    ]);
+    const user = userEvent.setup();
+    render(<AuditLog />);
+
+    await screen.findByText("r1");
+    await user.selectOptions(screen.getByLabelText("Objekt"), "Court");
+    await user.click(screen.getByRole("button", { name: "Filtrovat" }));
+
+    expect(screen.getByText("c9")).toBeTruthy();
+    expect(screen.queryByText("r1")).toBeNull();
   });
 });

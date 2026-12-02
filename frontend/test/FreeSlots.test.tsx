@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Auth from "@/lib/auth";
@@ -74,6 +74,11 @@ beforeEach(() => {
   api.createReservation.mockReset();
   api.openLogin.mockReset();
   api.user = null;
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
   api.getCourtAvailability.mockImplementation(async (courtId: string, date: string) => day(courtId, date));
   api.listPriceRules.mockResolvedValue([{ id: "r1", courtId: "c1", dayOfWeek: 1, startTime: "08:00", endTime: "20:00", pricePerHour: 450 }]);
 });
@@ -133,19 +138,33 @@ describe("FreeSlots", () => {
     expect(await screen.findByRole("list", { name: "Termíny: Dopoledne" })).toBeTruthy();
   });
 
+  it("opens a confirmation dialog for the clicked hour instead of selecting several", async () => {
+    api.getCourtAvailability.mockImplementation(async (courtId: string, date: string) => twoFreeHours(courtId, date));
+    const user = userEvent.setup();
+    render(<FreeSlots courts={courts} />);
+
+    await user.click(await screen.findByRole("button", { name: /09:00–10:00/ }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    expect(within(dialog).getByRole("heading", { name: "Potvrdit rezervaci", hidden: true })).toBeTruthy();
+    expect(within(dialog).getByText("09:00–10:00")).toBeTruthy();
+
+    await user.click(within(dialog).getByRole("button", { name: "Zavřít", hidden: true }));
+    expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+  });
+
   it("asks a visitor to sign in before booking", async () => {
     api.getCourtAvailability.mockImplementation(async (courtId: string, date: string) => twoFreeHours(courtId, date));
     const user = userEvent.setup();
     render(<FreeSlots courts={courts} />);
 
     await user.click(await screen.findByRole("button", { name: /09:00–10:00/ }));
-    await user.click(screen.getByRole("button", { name: "Potvrdit rezervaci" }));
+    await user.click(confirmButton());
 
     expect(api.openLogin).toHaveBeenCalledWith(expect.stringContaining("po přihlášení"));
     expect(api.createReservation).not.toHaveBeenCalled();
   });
 
-  it("books the selected hours in one reservation and shows its number", async () => {
+  it("books the chosen length in one reservation and shows its number", async () => {
     api.user = { roles: ["PLAYER"] };
     api.getCourtAvailability.mockImplementation(async (courtId: string, date: string) => twoFreeHours(courtId, date));
     api.createReservation.mockResolvedValue({
@@ -160,16 +179,18 @@ describe("FreeSlots", () => {
     render(<FreeSlots courts={courts} />);
 
     await user.click(await screen.findByRole("button", { name: /09:00–10:00/ }));
-    await user.click(screen.getByRole("button", { name: /10:00–11:00/ }));
-    expect(screen.getByText(/\(2 h\)/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Potvrdit rezervaci" }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    await user.selectOptions(within(dialog).getByLabelText("Délka"), "2");
+    expect(within(dialog).getByText("09:00–11:00")).toBeTruthy();
+    expect(within(dialog).getByText("900 Kč")).toBeTruthy();
+    await user.click(confirmButton());
 
     expect(api.createReservation).toHaveBeenCalledWith({ courtId: "c1", startAt: "2099-01-05T08:00:00.000Z", endAt: "2099-01-05T10:00:00.000Z" });
-    expect(await screen.findByText(/Číslo rezervace: r-1/)).toBeTruthy();
+    expect(await within(dialog).findByText(/Číslo rezervace: r-1/)).toBeTruthy();
     expect(api.getCourtAvailability).toHaveBeenCalledTimes(2);
   });
 
-  it("drops the selection and reloads the day when the slot was taken", async () => {
+  it("explains and reloads the day when the slot was taken", async () => {
     api.user = { roles: ["PLAYER"] };
     api.getCourtAvailability.mockImplementation(async (courtId: string, date: string) => twoFreeHours(courtId, date));
     api.createReservation.mockRejectedValueOnce(new ApiError(409, "reservation/create/slotNotAvailable", "Termín je obsazený."));
@@ -177,14 +198,15 @@ describe("FreeSlots", () => {
     render(<FreeSlots courts={courts} />);
 
     await user.click(await screen.findByRole("button", { name: /09:00–10:00/ }));
-    await user.click(screen.getByRole("button", { name: "Potvrdit rezervaci" }));
+    await user.click(confirmButton());
 
-    expect((await screen.findByRole("alert")).textContent).toContain("Tenhle termín už není volný");
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    expect((await within(dialog).findByRole("alert", { hidden: true })).textContent).toContain("Tenhle termín už není volný");
     expect(api.getCourtAvailability).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole("button", { name: "Potvrdit rezervaci" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Potvrdit rezervaci", hidden: true })).toBeNull();
   });
 
-  it("clears an old error and links to my reservations after a later booking", async () => {
+  it("starts a fresh dialog after an error and links to my reservations after booking", async () => {
     api.user = { roles: ["PLAYER"] };
     api.getCourtAvailability.mockImplementation(async (courtId: string, date: string) => twoFreeHours(courtId, date));
     api.createReservation
@@ -194,13 +216,18 @@ describe("FreeSlots", () => {
     render(<FreeSlots courts={courts} />);
 
     await user.click(await screen.findByRole("button", { name: /09:00–10:00/ }));
-    await user.click(screen.getByRole("button", { name: "Potvrdit rezervaci" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("Tenhle termín už začal");
+    await user.click(confirmButton());
+    expect((await screen.findByRole("alert", { hidden: true })).textContent).toContain("Tenhle termín už začal");
+    await user.click(screen.getByRole("button", { name: "Vybrat jiný termín", hidden: true }));
 
     await user.click(await screen.findByRole("button", { name: /10:00–11:00/ }));
-    expect(screen.queryByRole("alert")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Potvrdit rezervaci" }));
+    expect(screen.queryByRole("alert", { hidden: true })).toBeNull();
+    await user.click(confirmButton());
 
-    expect((await screen.findByRole("link", { name: "Zobrazit moje rezervace" })).getAttribute("href")).toBe("/reservations");
+    expect((await screen.findByRole("link", { name: "Zobrazit moje rezervace", hidden: true })).getAttribute("href")).toBe("/reservations");
   });
 });
+
+function confirmButton() {
+  return within(screen.getByRole("dialog", { hidden: true })).getByRole("button", { name: "Potvrdit rezervaci", hidden: true });
+}
