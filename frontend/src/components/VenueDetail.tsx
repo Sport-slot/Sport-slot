@@ -467,7 +467,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 const courtColumns = "md:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_7rem]";
-const ownerCourtColumns = "md:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_6rem_12rem]";
+const ownerCourtColumns = "md:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_6rem_12rem] lg:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_6rem_17.5rem]";
 
 
 function CourtRow({
@@ -520,11 +520,11 @@ function CourtRow({
       </p>
 
       {pricingHref && (
-        <div className="col-start-2 mt-3 flex flex-wrap items-center gap-2 md:col-start-auto md:mt-0 md:justify-self-end md:self-center">
+        <div className="col-start-2 mt-3 flex flex-wrap items-center gap-2 md:col-start-auto md:mt-0 md:justify-end md:justify-self-end md:self-center lg:flex-nowrap">
           <Link
             href={pricingHref}
             aria-label={`Ceník kurtu ${court.name}`}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm font-semibold transition-colors hover:border-foreground"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm font-semibold transition-colors hover:border-foreground shrink-0 whitespace-nowrap"
           >
             <CurrencyCircleDollar size={17} aria-hidden="true" />
             Ceník
@@ -535,7 +535,7 @@ function CourtRow({
             onClick={() => setDialog("edit")}
             aria-haspopup="dialog"
             aria-label={`Upravit kurt ${court.name}`}
-            className="min-h-10 rounded-full border border-line px-3.5 text-sm font-semibold transition-colors hover:border-foreground"
+            className="min-h-10 rounded-full border border-line px-3.5 text-sm font-semibold transition-colors hover:border-foreground shrink-0 whitespace-nowrap"
           >
             Upravit
           </button>
@@ -545,7 +545,7 @@ function CourtRow({
             onClick={() => setDialog("delete")}
             aria-haspopup="dialog"
             aria-label={`Smazat kurt ${court.name}`}
-            className="min-h-10 rounded-full border border-line px-3.5 text-sm font-semibold text-red-600 transition-colors hover:border-red-600"
+            className="min-h-10 rounded-full border border-line px-3.5 text-sm font-semibold text-red-600 transition-colors hover:border-red-600 shrink-0 whitespace-nowrap"
           >
             Smazat
           </button>
