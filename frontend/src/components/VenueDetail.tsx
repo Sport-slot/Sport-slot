@@ -27,9 +27,7 @@ import { FreeSlots } from "@/components/FreeSlots";
 import { capitalize, imageForSports } from "@/lib/venueVisuals";
 import { getVenue, type Court, type VenueDetail as Venue } from "@/lib/venues";
 import { DeactivatedNotice, VenueActivationButton } from "@/components/VenueManagement";
-import { updateCourt, deleteCourt, courtLimits } from "@/lib/courts";
-import { SportPicker } from "@/components/court-form/SportPicker";
-import { on } from "node:events";
+import { CourtDeleteDialog, CourtEditDialog } from "@/components/court-form/CourtDialogs";
 
 type LoadState =
   | { status: "loading" }
@@ -469,7 +467,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 const courtColumns = "md:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_7rem]";
-const ownerCourtColumns = "md:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_6rem_12rem]";
+const ownerCourtColumns = "md:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_6rem_12rem] lg:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_6rem_17.5rem]";
 
 
 function CourtRow({
@@ -488,188 +486,7 @@ function CourtRow({
   onDelete: (id: string) => void;
 }) {
   const sports = courtSports(court);
-
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(court.name);
-  const [selectedSports, setSelectedSports] = useState<string[]>(sports);
-  const [surface, setSurface] = useState(court.surface);
-  const [indoor, setIndoor] = useState(court.indoor);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  function startEditing() {
-    setName(court.name);
-    setSelectedSports(courtSports(court));
-    setSurface(court.surface);
-    setIndoor(court.indoor);
-    setError("");
-    setEditing(true);
-  }
-
-  async function saveCourt() {
-    if (!name.trim()) {
-      setError("Zadejte název kurtu.");
-      return;
-    }
-
-    if (selectedSports.length === 0) {
-      setError("Vyberte alespoň jeden sport.");
-      return;
-    }
-
-    setBusy(true);
-    setError("");
-
-    try {
-      const updatedCourt = await updateCourt({
-        id: court.id,
-        name: name.trim(),
-        sport: selectedSports.join(", "),
-        surface: surface.trim(),
-        indoor,
-      });
-
-      onUpdate(updatedCourt);
-      setEditing(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Kurt se nepodařilo upravit.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function removeCourt() {
-    const confirmed = window.confirm(
-      `Opravdu chcete smazat kurt "${court.name}"?`
-    );
-
-    if (!confirmed) return;
-
-    setBusy(true);
-    setError("");
-
-    try {
-      await deleteCourt(court.id);
-      onDelete(court.id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Kurt se nepodařilo smazat.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (editing) {
-    return (
-      <li className="border-b border-line py-6 md:py-7">
-        <div className="max-w-2xl space-y-6">
-          <div>
-            <h3 className="font-display text-xl font-semibold">
-              Upravit kurt
-            </h3>
-            <p className="mt-1 text-sm text-muted">
-              Změňte údaje o kurtu a uložte je.
-            </p>
-          </div>
-
-          <div>
-            <label htmlFor={`court-name-${court.id}`} className="mb-2 block text-sm font-semibold">
-              Název kurtu
-            </label>
-            <input
-              id={`court-name-${court.id}`}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={courtLimits.name}
-              className="form-input w-full"
-              required
-            />
-          </div>
-
-          <SportPicker
-            value={selectedSports}
-            onChange={setSelectedSports}
-            maxLength={courtLimits.sport}
-          />
-
-          <div>
-            <label htmlFor={`court-surface-${court.id}`} className="mb-2 block text-sm font-semibold">
-              Povrch
-            </label>
-            <input
-              id={`court-surface-${court.id}`}
-              value={surface}
-              onChange={(event) => setSurface(event.target.value)}
-              maxLength={courtLimits.surface}
-              className="form-input w-full"
-            />
-          </div>
-
-          <fieldset>
-            <legend className="mb-3 text-sm font-semibold">
-              Prostředí
-            </legend>
-
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => setIndoor(false)}
-                aria-pressed={!indoor}
-                className={`rounded-full border px-5 py-3 text-sm font-medium ${
-                  !indoor
-                    ? "border-foreground bg-foreground text-page"
-                    : "border-line"
-                }`}
-              >
-                Venku
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIndoor(true)}
-                aria-pressed={indoor}
-                className={`rounded-full border px-5 py-3 text-sm font-medium ${
-                  indoor
-                    ? "border-foreground bg-foreground text-page"
-                    : "border-line"
-                }`}
-              >
-                V hale
-              </button>
-            </div>
-          </fieldset>
-
-          {error && (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
-            </p>
-          )}
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => void saveCourt()}
-              disabled={busy}
-              className="button button-dark min-h-11 px-5"
-            >
-              {busy ? "Ukládám..." : "Uložit změny"}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(false);
-                setError("");
-              }}
-              disabled={busy}
-              className="button button-outline min-h-11 px-5"
-            >
-              Zrušit
-            </button>
-          </div>
-        </div>
-      </li>
-    );
-  }
+  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
 
   return (
     <li className={`grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-b border-line py-6 md:items-baseline md:gap-8 md:py-7 ${pricingHref ? ownerCourtColumns : courtColumns}`}>
@@ -703,11 +520,11 @@ function CourtRow({
       </p>
 
       {pricingHref && (
-        <div className="col-start-2 mt-3 flex flex-wrap items-center gap-2 md:col-start-auto md:mt-0 md:justify-self-end md:self-center">
+        <div className="col-start-2 mt-3 flex flex-wrap items-center gap-2 md:col-start-auto md:mt-0 md:justify-end md:justify-self-end md:self-center lg:flex-nowrap">
           <Link
             href={pricingHref}
             aria-label={`Ceník kurtu ${court.name}`}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm font-semibold transition-colors hover:border-foreground"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm font-semibold transition-colors hover:border-foreground shrink-0 whitespace-nowrap"
           >
             <CurrencyCircleDollar size={17} aria-hidden="true" />
             Ceník
@@ -715,23 +532,28 @@ function CourtRow({
 
           <button
             type="button"
-            onClick={startEditing}
-            disabled={busy}
-            className="min-h-10 rounded-full border border-line px-3.5 text-sm font-semibold transition-colors hover:border-foreground disabled:opacity-50"
+            onClick={() => setDialog("edit")}
+            aria-haspopup="dialog"
+            aria-label={`Upravit kurt ${court.name}`}
+            className="min-h-10 rounded-full border border-line px-3.5 text-sm font-semibold transition-colors hover:border-foreground shrink-0 whitespace-nowrap"
           >
             Upravit
           </button>
 
           <button
             type="button"
-            onClick={() => void removeCourt()}
-            disabled={busy}
-            className="min-h-10 rounded-full border border-line px-3.5 text-sm font-semibold text-red-600 transition-colors hover:border-red-600 disabled:opacity-50"
+            onClick={() => setDialog("delete")}
+            aria-haspopup="dialog"
+            aria-label={`Smazat kurt ${court.name}`}
+            className="min-h-10 rounded-full border border-line px-3.5 text-sm font-semibold text-red-600 transition-colors hover:border-red-600 shrink-0 whitespace-nowrap"
           >
             Smazat
           </button>
         </div>
       )}
+
+      {dialog === "edit" && <CourtEditDialog court={court} onSaved={onUpdate} onClose={() => setDialog(null)} />}
+      {dialog === "delete" && <CourtDeleteDialog court={court} onDeleted={onDelete} onClose={() => setDialog(null)} />}
     </li>
   );
 }

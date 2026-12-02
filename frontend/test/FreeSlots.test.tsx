@@ -182,12 +182,16 @@ describe("FreeSlots", () => {
     const dialog = screen.getByRole("dialog", { hidden: true });
     await user.selectOptions(within(dialog).getByLabelText("Délka"), "2");
     expect(within(dialog).getByText("09:00–11:00")).toBeTruthy();
+    const morning = screen.getByRole("list", { name: "Termíny: Dopoledne", hidden: true });
+    expect(within(morning).getAllByRole("button", { hidden: true }).map((slot) => slot.className.includes("bg-foreground"))).toEqual([true, true]);
     expect(within(dialog).getByText("900 Kč")).toBeTruthy();
     await user.click(confirmButton());
 
     expect(api.createReservation).toHaveBeenCalledWith({ courtId: "c1", startAt: "2099-01-05T08:00:00.000Z", endAt: "2099-01-05T10:00:00.000Z" });
     expect(await within(dialog).findByText(/Číslo rezervace: r-1/)).toBeTruthy();
     expect(api.getCourtAvailability).toHaveBeenCalledTimes(2);
+    const reloaded = await screen.findByRole("list", { name: "Termíny: Dopoledne", hidden: true });
+    expect(reloaded.querySelector(".bg-foreground")).toBeNull();
   });
 
   it("explains and reloads the day when the slot was taken", async () => {
