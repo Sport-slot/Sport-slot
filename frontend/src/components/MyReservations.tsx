@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowClockwise, ArrowRight, CalendarBlank, CheckCircle, CircleNotch, Clock, WarningCircle } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowRight, CalendarBlank, CheckCircle, CircleNotch, Clock, WarningCircle, XCircle } from "@phosphor-icons/react";
 import { ApiError } from "@/lib/api";
 import { formatPrice } from "@/lib/priceRules";
 import {
   canCancel,
+  formatCancelDeadline,
   formatReservationDate,
   formatTimeRange,
   listMyReservations,
@@ -179,20 +180,34 @@ export function MyReservations() {
                         <CheckCircle size={16} aria-hidden="true" />Rezervace byla zrušena.
                       </p>
                     )}
-                    {canCancel(reservation, now) && (
-                      <div className="mt-3 -ml-3 border-t border-line pt-2 pl-3">
-                        <CancelReservationButton
-                          reservation={reservation}
-                          venueLabel={venueLabel}
-                          courtLabel={courtLabel}
-                          dateLabel={dateLabel}
-                          timeLabel={timeLabel}
-                          onCancelled={(patch) => patchReservation(reservation.id, patch)}
-                        />
+                    {upcoming && (
+                      <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+                        <p id={`cancel-hint-${reservation.id}`} className="text-sm text-muted">
+                          {canCancel(reservation, now)
+                            ? `Zrušit můžete do ${formatCancelDeadline(reservation.startAt)}.`
+                            : "Zrušit lze nejpozději 24 h před začátkem."}
+                        </p>
+                        {canCancel(reservation, now) ? (
+                          <CancelReservationButton
+                            reservation={reservation}
+                            venueLabel={venueLabel}
+                            courtLabel={courtLabel}
+                            dateLabel={dateLabel}
+                            timeLabel={timeLabel}
+                            onCancelled={(patch) => patchReservation(reservation.id, patch)}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            disabled
+                            aria-describedby={`cancel-hint-${reservation.id}`}
+                            aria-label={`Zrušit rezervaci: ${venueLabel}, ${courtLabel}, ${dateLabel}, ${timeLabel}`}
+                            className="inline-flex min-h-11 cursor-not-allowed items-center justify-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold text-muted opacity-60"
+                          >
+                            <XCircle size={16} aria-hidden="true" /> Zrušit rezervaci
+                          </button>
+                        )}
                       </div>
-                    )}
-                    {upcoming && !canCancel(reservation, now) && (
-                      <p className="mt-3 border-t border-line pt-3 text-sm text-muted">Zrušit lze nejpozději 24 h před začátkem.</p>
                     )}
                   </article>
                 </li>

@@ -124,6 +124,20 @@ export function formatTimeRange(startAt: string, endAt: string): string {
   return `${timeFormat.format(new Date(startAt))}–${timeFormat.format(new Date(endAt))}`;
 }
 
+const deadlineFormat = new Intl.DateTimeFormat("cs-CZ", {
+  timeZone,
+  weekday: "short",
+  day: "numeric",
+  month: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+export function formatCancelDeadline(startAt: string): string {
+  return deadlineFormat.format(new Date(new Date(startAt).getTime() - dayMs));
+}
+
 export function canCancel(reservation: Reservation, now: Date): boolean {
   return (
     reservation.status === "ACTIVE" &&

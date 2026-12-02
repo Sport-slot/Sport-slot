@@ -156,10 +156,17 @@ describe("MyReservations", () => {
     expect(screen.queryByText("Zrušeno")).toBeNull();
   });
 
-  it("hides the cancel button within 24 h of the start and explains why", async () => {
+  it("keeps the cancel action visible but disabled within 24 h of the start and explains why", async () => {
     reservations.listMyReservations.mockResolvedValue(page([reservation({ startInMs: 10 * hour })]));
     render(<MyReservations />);
     expect(await screen.findByText("Zrušit lze nejpozději 24 h před začátkem.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Zrušit rezervaci:/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Zrušit rezervaci:/ })).toHaveProperty("disabled", true);
+  });
+
+  it("tells the player until when a reservation can be cancelled", async () => {
+    reservations.listMyReservations.mockResolvedValue(page([reservation({ startInMs: 3 * 24 * hour })]));
+    render(<MyReservations />);
+    expect(await screen.findByText(/^Zrušit můžete do /)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Zrušit rezervaci:/ })).toHaveProperty("disabled", false);
   });
 });
