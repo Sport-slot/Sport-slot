@@ -47,10 +47,14 @@ function priceAt(rules: PriceRule[], dayOfWeek: DayOfWeek, startTime: string): n
   return rules.find((rule) => rule.dayOfWeek === dayOfWeek && rule.startTime <= startTime && startTime < rule.endTime)?.pricePerHour;
 }
 
-function freeRunFrom(slots: CourtSlot[], index: number): CourtSlot[] {
+function isPriced(rules: PriceRule[] | null, dayOfWeek: DayOfWeek, slot: CourtSlot): boolean {
+  return rules === null || priceAt(rules, dayOfWeek, slot.startTime) !== undefined;
+}
+
+function freeRunFrom(slots: CourtSlot[], index: number, rules: PriceRule[] | null, dayOfWeek: DayOfWeek): CourtSlot[] {
   const run = [slots[index]];
   for (let next = index + 1; next < slots.length; next++) {
-    if (!slots[next].free || slots[next].startAt !== run[run.length - 1].endAt) break;
+    if (!slots[next].free || slots[next].startAt !== run[run.length - 1].endAt || !isPriced(rules, dayOfWeek, slots[next])) break;
     run.push(slots[next]);
   }
   return run;
@@ -123,7 +127,7 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
   }
 
   function openBooking(availability: CourtAvailability, index: number) {
-    setBooking({ court, date: availability.date, dayOfWeek: availability.dayOfWeek, slots: freeRunFrom(availability.slotList, index) });
+    setBooking({ court, date: availability.date, dayOfWeek: availability.dayOfWeek, slots: freeRunFrom(availability.slotList, index, priceRules, availability.dayOfWeek) });
     setSelectedHours(1);
     setBookingDone(false);
   }
@@ -199,7 +203,7 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
         {state.status === "done" && (
           <DaySlots
             availability={state.availability}
-            rules={priceRules ?? []}
+            rules={priceRules}
             selectedStartAts={booking && !bookingDone ? booking.slots.slice(0, selectedHours).map((slot) => slot.startAt) : []}
             onSelect={(index) => openBooking(state.availability, index)}
           />
@@ -221,8 +225,8 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
   );
 }
 
-function slotState(slot: CourtSlot, now: number): "free" | "taken" | "past" {
-  if (slot.free) return "free";
+function slotState(slot: CourtSlot, now: number, priced: boolean): "free" | "unpriced" | "taken" | "past" {
+  if (slot.free) return priced ? "free" : "unpriced";
   return Date.parse(slot.startAt) <= now ? "past" : "taken";
 }
 
@@ -233,7 +237,7 @@ function DaySlots({
   onSelect,
 }: {
   availability: CourtAvailability;
-  rules: PriceRule[];
+  rules: PriceRule[] | null;
   selectedStartAts: string[];
   onSelect: (index: number) => void;
 }) {
@@ -245,6 +249,7 @@ function DaySlots({
     return <p className="rounded-2xl border border-dashed border-line px-6 py-10 text-center text-muted">Pro tento den nejsou žádné celé hodiny.</p>;
   }
   const freeCount = availability.slotList.filter((slot) => slot.free).length;
+  const bookableCount = availability.slotList.filter((slot) => slot.free && isPriced(rules, availability.dayOfWeek, slot)).length;
   const groups = partsOfDay
     .map((part) => ({
       ...part,
@@ -269,21 +274,21 @@ function DaySlots({
             <ul aria-label={`Termíny: ${group.label}`} className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {group.slots.map((slot) => {
                 const index = availability.slotList.indexOf(slot);
-                const current = slotState(slot, now);
-                const price = priceAt(rules, availability.dayOfWeek, slot.startTime);
+                const price = rules === null ? undefined : priceAt(rules, availability.dayOfWeek, slot.startTime);
+                const current = slotState(slot, now, isPriced(rules, availability.dayOfWeek, slot));
                 const selected = selectedStartAts.includes(slot.startAt);
                 const tone = selected
                   ? "border-foreground bg-foreground text-page"
                   : current === "free"
                     ? "border-brand-500 bg-ball text-brand-900 hover:border-brand-900"
-                    : current === "taken"
+                    : current === "taken" || current === "unpriced"
                       ? "border-line bg-surface text-muted"
                       : "border-dashed border-line text-muted/70";
                 const content = (
                   <>
                     <span>
                       <span className="block font-semibold tabular-nums">{slot.startTime}–{slot.endTime}</span>
-                      <span className="block text-xs">{current === "free" ? "Volné" : current === "taken" ? "Obsazeno" : "Proběhlo"}</span>
+                      <span className="block text-xs">{current === "free" ? "Volné" : current === "unpriced" ? "Bez ceny" : current === "taken" ? "Obsazeno" : "Proběhlo"}</span>
                     </span>
                     {current === "free" && price !== undefined && <span className="font-semibold tabular-nums">{formatPrice(price)}</span>}
                   </>
@@ -304,7 +309,14 @@ function DaySlots({
           </div>
         ))}
       </div>
-      {freeCount > 0 && <p className="mt-6 text-sm text-muted">Klikněte na volnou hodinu. Délku rezervace zvolíte v dalším kroku.</p>}
+      {bookableCount > 0 && <p className="mt-6 text-sm text-muted">Klikněte na volnou hodinu. Délku rezervace zvolíte v dalším kroku.</p>}
+      {freeCount > bookableCount && (
+        <p className="mt-6 text-sm text-muted">
+          {bookableCount === 0
+            ? "Kurt zatím nemá pro tento den nastavený ceník, proto ho nejde rezervovat."
+            : "Hodiny „Bez ceny“ nemají v ceníku kurtu cenu, proto je nejde rezervovat."}
+        </p>
+      )}
     </>
   );
 }
@@ -459,7 +471,7 @@ function BookingDialog({
           </dl>
 
           {rules !== null && total === undefined && !stale && (
-            <p className="mt-3 text-sm text-muted">Pro některou hodinu chybí cena v ceníku, rezervaci proto nelze potvrdit. Zkuste kratší délku.</p>
+            <p className="mt-3 text-sm text-muted">Pro tento čas nemá kurt v ceníku cenu, rezervaci proto nelze potvrdit.</p>
           )}
 
           {error && (

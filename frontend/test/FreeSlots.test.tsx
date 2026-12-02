@@ -138,6 +138,29 @@ describe("FreeSlots", () => {
     expect(await screen.findByRole("list", { name: "Termíny: Dopoledne" })).toBeTruthy();
   });
 
+  it("does not offer hours without a price and says why", async () => {
+    api.listPriceRules.mockResolvedValue([]);
+    render(<FreeSlots courts={courts} />);
+
+    const morning = await screen.findByRole("list", { name: "Termíny: Dopoledne" });
+    expect(await within(morning).findByText("Bez ceny")).toBeTruthy();
+    expect(within(morning).queryByRole("button")).toBeNull();
+    expect(screen.getByText(/nemá pro tento den nastavený ceník/)).toBeTruthy();
+  });
+
+  it("offers only the priced hours in a row as booking lengths", async () => {
+    api.getCourtAvailability.mockImplementation(async (courtId: string, date: string) => twoFreeHours(courtId, date));
+    api.listPriceRules.mockResolvedValue([{ id: "r1", courtId: "c1", dayOfWeek: 1, startTime: "08:00", endTime: "10:00", pricePerHour: 450 }]);
+    const user = userEvent.setup();
+    render(<FreeSlots courts={courts} />);
+
+    await screen.findByText("450 Kč");
+    await user.click(screen.getByRole("button", { name: /09:00–10:00/ }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    expect(within(dialog).queryByLabelText("Délka")).toBeNull();
+    expect(within(dialog).getByText("450 Kč")).toBeTruthy();
+  });
+
   it("opens a confirmation dialog for the clicked hour instead of selecting several", async () => {
     api.getCourtAvailability.mockImplementation(async (courtId: string, date: string) => twoFreeHours(courtId, date));
     const user = userEvent.setup();
