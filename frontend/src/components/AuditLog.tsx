@@ -14,7 +14,8 @@ type LoadState =
 const pageSize = 50;
 const dayMs = 24 * 60 * 60 * 1000;
 const emptyFilters: Filters = { action: "", entityType: "", user: "", from: "", to: "" };
-const inputClass = "min-h-11 w-full rounded-xl border border-line bg-page px-3 py-2 text-sm font-normal text-foreground";
+const inputClass = "block h-11 w-full rounded-xl border border-line bg-page px-3 text-sm leading-none font-normal tracking-normal text-foreground normal-case";
+const selectClass = `${inputClass} appearance-none pr-9`;
 const labelClass = "flex flex-col gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase";
 const fallbackError = "Záznamy se nepodařilo načíst. Zkuste to za chvíli znovu.";
 const dateFormat = new Intl.DateTimeFormat("cs-CZ", { timeZone: "Europe/Prague", day: "numeric", month: "numeric", year: "numeric" });
@@ -166,21 +167,27 @@ export function AuditLog() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <label className={labelClass}>
             Typ akce
-            <select value={form.action} onChange={(event) => setForm({ ...form, action: event.target.value })} className={inputClass}>
-              <option value="">Všechny akce</option>
-              {actions.map((action) => (
-                <option key={action} value={action}>{actionLabel(action)}</option>
-              ))}
-            </select>
+            <span className="relative block">
+              <select value={form.action} onChange={(event) => setForm({ ...form, action: event.target.value })} className={selectClass}>
+                <option value="">Všechny akce</option>
+                {actions.map((action) => (
+                  <option key={action} value={action}>{actionLabel(action)}</option>
+                ))}
+              </select>
+              <CaretDown size={14} aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
+            </span>
           </label>
           <label className={labelClass}>
             Objekt
-            <select value={form.entityType} onChange={(event) => setForm({ ...form, entityType: event.target.value })} className={inputClass}>
-              <option value="">Všechny objekty</option>
-              {entityTypes.map((entityType) => (
-                <option key={entityType} value={entityType}>{entityLabel(entityType)}</option>
-              ))}
-            </select>
+            <span className="relative block">
+              <select value={form.entityType} onChange={(event) => setForm({ ...form, entityType: event.target.value })} className={selectClass}>
+                <option value="">Všechny objekty</option>
+                {entityTypes.map((entityType) => (
+                  <option key={entityType} value={entityType}>{entityLabel(entityType)}</option>
+                ))}
+              </select>
+              <CaretDown size={14} aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
+            </span>
           </label>
           <label className={labelClass}>
             Uživatel
