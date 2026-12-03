@@ -27,9 +27,15 @@ function managerHeaders(roles = "PLAYER,MANAGER") {
 }
 
 function fakeDb(onCreate) {
-  return {
+  const audit = [];
+  const db = {
+    $transaction: async (callback) => callback(tx),
+    audit,
+  };
+  const tx = {
     venue: {
       create: async (args) => {
+        db.createArgs = args;
         if (onCreate) return onCreate(args);
         const { data } = args;
         return {
@@ -47,7 +53,13 @@ function fakeDb(onCreate) {
         };
       },
     },
+    auditLog: {
+      create: async ({ data }) => {
+        audit.push(data);
+      },
+    },
   };
+  return db;
 }
 
 function post(db, body, headers = managerHeaders()) {
@@ -58,19 +70,13 @@ function post(db, body, headers = managerHeaders()) {
 }
 
 test("POST /venue/create creates a venue with opening hours", async () => {
-  let createArgs;
   const db = fakeDb();
-  const create = db.venue.create;
-  db.venue.create = async (args) => {
-    createArgs = args;
-    return create(args);
-  };
 
   const response = await post(db, { ...validDtoIn, name: "  Sportcentrum Lužánky " });
 
   assert.equal(response.status, 200);
-  assert.equal(createArgs.data.managerId, MANAGER_ID);
-  assert.equal(createArgs.data.name, "Sportcentrum Lužánky");
+  assert.equal(db.createArgs.data.managerId, MANAGER_ID);
+  assert.equal(db.createArgs.data.name, "Sportcentrum Lužánky");
   assert.equal(response.body.id, VENUE_ID);
   assert.equal(response.body.managerId, MANAGER_ID);
   assert.deepEqual(response.body.openingHoursList, [
@@ -78,6 +84,15 @@ test("POST /venue/create creates a venue with opening hours", async () => {
     { dayOfWeek: 2, openTime: "08:00", closeTime: "22:00" },
   ]);
   assert.deepEqual(response.body.uuAppErrorMap, {});
+  assert.deepEqual(db.audit, [
+    {
+      userId: MANAGER_ID,
+      action: "venue/create",
+      entityType: "Venue",
+      entityId: VENUE_ID,
+      details: { name: "Sportcentrum Lužánky", address: "Lidická 1", city: "Brno" },
+    },
+  ]);
 });
 
 test("POST /venue/create rejects requests that did not come through the gateway", async () => {

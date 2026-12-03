@@ -78,13 +78,26 @@ export function createVenueSetActiveRouter({
     }
 
     const isActive = !venue.deactivatedAt;
+    // Only a real state change is written and audited.
     const updated =
       isActive === dtoIn.active
         ? venue
-        : await db.venue.update({
-            where: { id: venue.id },
-            data: { deactivatedAt: dtoIn.active ? null : new Date() },
-            select,
+        : await db.$transaction(async (tx) => {
+            const result = await tx.venue.update({
+              where: { id: venue.id },
+              data: { deactivatedAt: dtoIn.active ? null : new Date() },
+              select,
+            });
+            await tx.auditLog.create({
+              data: {
+                userId: managerId,
+                action: "venue/setActive",
+                entityType: "Venue",
+                entityId: venue.id,
+                details: { name: venue.name, active: dtoIn.active },
+              },
+            });
+            return result;
           });
 
     res.json({

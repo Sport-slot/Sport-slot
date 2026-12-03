@@ -207,6 +207,7 @@ function managerHeaders(req) {
 }
 
 test("POST /court/create creates a court for its manager", async () => {
+  const audit = [];
   const db = {
     venue: {
       findUnique: async () => ({
@@ -220,6 +221,12 @@ test("POST /court/create creates a court for its manager", async () => {
         ...data,
       }),
     },
+    auditLog: {
+      create: async ({ data }) => {
+        audit.push(data);
+      },
+    },
+    $transaction: async (callback) => callback(db),
   };
 
   const response = await managerHeaders(
@@ -231,6 +238,21 @@ test("POST /court/create creates a court for its manager", async () => {
   assert.equal(response.body.name, CREATE_DTO.name);
   assert.equal(response.body.venueId, VENUE_ID);
   assert.deepEqual(response.body.uuAppErrorMap, {});
+  assert.deepEqual(audit, [
+    {
+      userId: MANAGER_ID,
+      action: "court/create",
+      entityType: "Court",
+      entityId: COURT_ID,
+      details: {
+        venueId: VENUE_ID,
+        name: CREATE_DTO.name,
+        sport: CREATE_DTO.sport,
+        surface: CREATE_DTO.surface,
+        indoor: CREATE_DTO.indoor,
+      },
+    },
+  ]);
 });
 
 test("POST /court/create returns 401 without gateway identity", async () => {
@@ -331,6 +353,7 @@ test("POST /court/create returns 409 for duplicate court name", async () => {
         throw error;
       },
     },
+    $transaction: async (callback) => callback(db),
   };
 
   const response = await managerHeaders(

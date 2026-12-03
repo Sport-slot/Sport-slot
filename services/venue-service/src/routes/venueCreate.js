@@ -182,36 +182,48 @@ export function createVenueCreateRouter({
     let venue;
 
     try {
-      venue = await db.venue.create({
-        data: {
-          managerId,
-          name,
-          address,
-          city,
-          description,
-          imageUrl,
-          openingHours: {
-            create: dtoIn.openingHoursList.map((hours) => ({
-              dayOfWeek: hours.dayOfWeek,
-              openTime: toTime(hours.openTime),
-              closeTime: toTime(hours.closeTime),
-            })),
+      venue = await db.$transaction(async (tx) => {
+        const created = await tx.venue.create({
+          data: {
+            managerId,
+            name,
+            address,
+            city,
+            description,
+            imageUrl,
+            openingHours: {
+              create: dtoIn.openingHoursList.map((hours) => ({
+                dayOfWeek: hours.dayOfWeek,
+                openTime: toTime(hours.openTime),
+                closeTime: toTime(hours.closeTime),
+              })),
+            },
           },
-        },
-        select: {
-          id: true,
-          managerId: true,
-          name: true,
-          address: true,
-          city: true,
-          description: true,
-          imageUrl: true,
-          createdAt: true,
-          openingHours: {
-            orderBy: { dayOfWeek: "asc" },
-            select: { dayOfWeek: true, openTime: true, closeTime: true },
+          select: {
+            id: true,
+            managerId: true,
+            name: true,
+            address: true,
+            city: true,
+            description: true,
+            imageUrl: true,
+            createdAt: true,
+            openingHours: {
+              orderBy: { dayOfWeek: "asc" },
+              select: { dayOfWeek: true, openTime: true, closeTime: true },
+            },
           },
-        },
+        });
+        await tx.auditLog.create({
+          data: {
+            userId: managerId,
+            action: "venue/create",
+            entityType: "Venue",
+            entityId: created.id,
+            details: { name, address, city },
+          },
+        });
+        return created;
       });
     } catch (error) {
       if (error.code === "P2002") {

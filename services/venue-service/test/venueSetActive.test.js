@@ -20,16 +20,28 @@ function headers(userId = OWNER_ID, roles = "PLAYER,MANAGER") {
 function fakeDb(deactivatedAt = null) {
   const venue = { id: VENUE_ID, name: "Padel Arena", managerId: OWNER_ID, deactivatedAt };
   const calls = [];
-  return {
+  const audit = [];
+  const tx = {
     venue: {
-      findUnique: async ({ where }) => (where.id === VENUE_ID ? { ...venue } : null),
       update: async ({ data }) => {
         calls.push(data);
         Object.assign(venue, data);
         return { ...venue };
       },
     },
+    auditLog: {
+      create: async ({ data }) => {
+        audit.push(data);
+      },
+    },
+  };
+  return {
+    venue: {
+      findUnique: async ({ where }) => (where.id === VENUE_ID ? { ...venue } : null),
+    },
+    $transaction: async (callback) => callback(tx),
     calls,
+    audit,
   };
 }
 
@@ -49,6 +61,15 @@ test("POST /venue/setActive deactivates the owner's venue", async () => {
   assert.equal(response.body.active, false);
   assert.ok(response.body.deactivatedAt);
   assert.ok(db.calls[0].deactivatedAt instanceof Date);
+  assert.deepEqual(db.audit, [
+    {
+      userId: OWNER_ID,
+      action: "venue/setActive",
+      entityType: "Venue",
+      entityId: VENUE_ID,
+      details: { name: "Padel Arena", active: false },
+    },
+  ]);
   assert.deepEqual(response.body.uuAppErrorMap, {});
 });
 
@@ -61,6 +82,9 @@ test("POST /venue/setActive reactivates a deactivated venue", async () => {
   assert.equal(response.body.active, true);
   assert.equal(response.body.deactivatedAt, null);
   assert.deepEqual(db.calls, [{ deactivatedAt: null }]);
+  assert.equal(db.audit.length, 1);
+  assert.equal(db.audit[0].action, "venue/setActive");
+  assert.deepEqual(db.audit[0].details, { name: "Padel Arena", active: true });
 });
 
 test("POST /venue/setActive is idempotent and does not write when nothing changes", async () => {
@@ -71,6 +95,7 @@ test("POST /venue/setActive is idempotent and does not write when nothing change
   assert.equal(response.status, 200);
   assert.equal(response.body.active, true);
   assert.equal(db.calls.length, 0);
+  assert.equal(db.audit.length, 0);
 });
 
 test("POST /venue/setActive forbids a manager who does not own the venue", async () => {
