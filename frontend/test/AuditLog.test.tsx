@@ -71,6 +71,31 @@ describe("AuditLog", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Datum „od“");
   });
 
+  it("filters by the Prague day the table shows, whatever the browser time zone", async () => {
+    const browserZone = process.env.TZ;
+    process.env.TZ = "UTC";
+    try {
+      api.getAllAuditLogs.mockResolvedValue([
+        record({ id: "a1", entityId: "early", createdAt: "2026-12-01T23:30:00.000Z" }),
+        record({ id: "a2", entityId: "late", createdAt: "2026-12-02T23:30:00.000Z" }),
+      ]);
+      const user = userEvent.setup();
+      render(<AuditLog />);
+
+      await screen.findByText("early");
+      await user.type(screen.getByLabelText("Od"), "2026-12-02");
+      await user.type(screen.getByLabelText("Do"), "2026-12-02");
+      await user.click(screen.getByRole("button", { name: "Filtrovat" }));
+
+      // 2026-12-01T23:30Z is 2. 12. 00:30 in Prague, 2026-12-02T23:30Z is already 3. 12.
+      expect(screen.getByText("early")).toBeTruthy();
+      expect(screen.queryByText("late")).toBeNull();
+    } finally {
+      if (browserZone === undefined) delete process.env.TZ;
+      else process.env.TZ = browserZone;
+    }
+  });
+
   it("shows readable action labels and expands record details", async () => {
     api.getAllAuditLogs.mockResolvedValue([
       record({ id: "a1", details: { courtId: "c1", totalPrice: 450 } }),
