@@ -236,7 +236,6 @@ export type AuditLogList = {
 };
 
 const auditPageSize = 100;
-const auditPageLimit = 50;
 
 export async function getAuditLogList(pageIndex = 0, pageSize = auditPageSize): Promise<AuditLogList> {
   const query = new URLSearchParams({ pageIndex: String(pageIndex), pageSize: String(pageSize) });
@@ -247,12 +246,14 @@ export async function getAuditLogList(pageIndex = 0, pageSize = auditPageSize): 
   return (await response.json()) as AuditLogList;
 }
 
+// Loads every page of the history. Records are keyed by id because offset paging
+// repeats a row when a new event is written while the pages are being loaded.
 export async function getAllAuditLogs(): Promise<AuditLogItem[]> {
-  const all: AuditLogItem[] = [];
-  for (let pageIndex = 0; pageIndex < auditPageLimit; pageIndex++) {
-    const page = await getAuditLogList(pageIndex);
-    all.push(...page.itemList);
-    if (page.itemList.length === 0 || all.length >= page.pageInfo.total) break;
+  const byId = new Map<string, AuditLogItem>();
+  for (let pageIndex = 0; ; pageIndex++) {
+    const { itemList, pageInfo } = await getAuditLogList(pageIndex);
+    for (const item of itemList) byId.set(item.id, item);
+    if (itemList.length === 0 || (pageIndex + 1) * auditPageSize >= pageInfo.total) break;
   }
-  return all;
+  return [...byId.values()];
 }
