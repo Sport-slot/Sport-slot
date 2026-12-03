@@ -22,31 +22,13 @@ import { courtLimits, createCourt, nextCourtName, splitSports, suggestCourtName,
 import { capitalize } from "@/lib/venueVisuals";
 import { getVenue, type Court, type VenueDetail } from "@/lib/venues";
 import { SportPicker } from "./SportPicker";
+import { validateCourt, type FormValues } from "./validation";
 
-type FormValues = { name: string; sports: string[]; surface: string; indoor: boolean };
-type FormErrors = Partial<Record<"name" | "sports" | "surface", string>>;
 type LoadState =
   | { status: "loading" }
   | { status: "notFound" }
   | { status: "error"; message: string }
   | { status: "done"; venue: VenueDetail };
-
-function validate(values: FormValues, existing: Court[]): FormErrors {
-  const errors: FormErrors = {};
-  const name = values.name.trim();
-  if (!name) errors.name = "Vyplňte název kurtu.";
-  else if (name.length > courtLimits.name) errors.name = `Maximálně ${courtLimits.name} znaků.`;
-  else if (existing.some((court) => court.name.trim().toLocaleLowerCase("cs") === name.toLocaleLowerCase("cs"))) {
-    errors.name = "Kurt s tímto názvem už ve sportovišti máte.";
-  }
-  const sport = values.sports.join(", ");
-  if (values.sports.length === 0) errors.sports = "Vyberte alespoň jeden sport.";
-  else if (sport.length > courtLimits.sport) errors.sports = `Sporty se nevejdou do ${courtLimits.sport} znaků. Vyberte jich méně.`;
-  const surface = values.surface.trim();
-  if (!surface) errors.surface = "Vyplňte povrch kurtu.";
-  else if (surface.length > courtLimits.surface) errors.surface = `Maximálně ${courtLimits.surface} znaků.`;
-  return errors;
-}
 
 export function CourtCreator({ venueId }: { venueId: string }) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
@@ -148,7 +130,7 @@ function CourtForm({ venue }: { venue: VenueDetail }) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
-  const errors = showErrors ? validate(values, courts) : {};
+  const errors = showErrors ? validateCourt(values, courts) : {};
   const surfaces = surfacesForSports(values.sports);
   const surfaceIsSuggested = surfaces.some((surface) => sameText(surface, values.surface));
   const templates = courts.filter((court, index) => courts.findIndex((other) => other.sport === court.sport && other.surface === court.surface && other.indoor === court.indoor) === index).slice(0, 4);
@@ -180,7 +162,7 @@ function CourtForm({ venue }: { venue: VenueDetail }) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
-    const nextErrors = validate(values, courts);
+    const nextErrors = validateCourt(values, courts);
     setShowErrors(true);
     setSubmitError(null);
     if (Object.keys(nextErrors).length > 0) {

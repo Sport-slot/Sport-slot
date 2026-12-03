@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { CircleNotch, PencilSimple, Trash, WarningCircle } from "@phosphor-icons/react";
 import { courtLimits, deleteCourt, updateCourt } from "@/lib/courts";
 import type { Court } from "@/lib/venues";
+import { TextField } from "@/components/form/fields";
 import { SportPicker } from "@/components/court-form/SportPicker";
+import { validateCourt } from "@/components/court-form/validation";
 
 function courtSportList(court: Court): string[] {
   return court.sport.split(",").map((sport) => sport.trim()).filter(Boolean);
@@ -69,16 +71,17 @@ export function CourtEditDialog({ court, onSaved, onClose }: { court: Court; onS
   const [indoor, setIndoor] = useState(court.indoor);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showErrors, setShowErrors] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const errors = showErrors ? validateCourt({ name, sports, surface, indoor }, []) : {};
   const titleId = `court-edit-title-${court.id}`;
 
   async function save(event: FormEvent, close: () => void) {
     event.preventDefault();
-    if (!name.trim()) {
-      setError("Zadejte název kurtu.");
-      return;
-    }
-    if (sports.length === 0) {
-      setError("Vyberte alespoň jeden sport.");
+    setShowErrors(true);
+    if (Object.keys(validateCourt({ name, sports, surface, indoor }, [])).length > 0) {
+      setError(null);
+      requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], fieldset[aria-describedby*="error"] button')?.focus());
       return;
     }
     setPending(true);
@@ -100,7 +103,7 @@ export function CourtEditDialog({ court, onSaved, onClose }: { court: Court; onS
   return (
     <ModalShell titleId={titleId} pending={pending} onClose={onClose}>
       {(close) => (
-        <form onSubmit={(event) => void save(event, close)} className="p-6 sm:p-7" noValidate>
+        <form ref={formRef} onSubmit={(event) => void save(event, close)} className="p-6 sm:p-7" noValidate>
           <span className="flex size-11 items-center justify-center rounded-xl bg-surface text-foreground">
             <PencilSimple size={22} aria-hidden="true" />
           </span>
@@ -108,31 +111,25 @@ export function CourtEditDialog({ court, onSaved, onClose }: { court: Court; onS
           <p className="mt-1 text-sm text-muted">Změny se hráčům projeví hned po uložení.</p>
 
           <div className="mt-6 grid gap-5">
-            <div>
-              <label htmlFor={`court-name-${court.id}`} className="mb-2 block text-sm font-semibold">Název kurtu</label>
-              <input
-                id={`court-name-${court.id}`}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                maxLength={courtLimits.name}
-                className="form-input w-full"
-                required
-                autoFocus
-              />
-            </div>
+            <TextField
+              id={`court-name-${court.id}`}
+              label="Název kurtu"
+              value={name}
+              maxLength={courtLimits.name}
+              error={errors.name}
+              onChange={setName}
+            />
 
-            <SportPicker value={sports} onChange={setSports} maxLength={courtLimits.sport} />
+            <SportPicker value={sports} error={errors.sports} onChange={setSports} maxLength={courtLimits.sport} />
 
-            <div>
-              <label htmlFor={`court-surface-${court.id}`} className="mb-2 block text-sm font-semibold">Povrch</label>
-              <input
-                id={`court-surface-${court.id}`}
-                value={surface}
-                onChange={(event) => setSurface(event.target.value)}
-                maxLength={courtLimits.surface}
-                className="form-input w-full"
-              />
-            </div>
+            <TextField
+              id={`court-surface-${court.id}`}
+              label="Povrch"
+              value={surface}
+              maxLength={courtLimits.surface}
+              error={errors.surface}
+              onChange={setSurface}
+            />
 
             <fieldset>
               <legend className="mb-3 text-sm font-semibold">Prostředí</legend>
