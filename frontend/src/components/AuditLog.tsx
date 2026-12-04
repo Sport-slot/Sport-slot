@@ -20,6 +20,8 @@ const labelClass = "flex flex-col gap-1.5 text-xs font-semibold tracking-wide te
 const fallbackError = "Záznamy se nepodařilo načíst. Zkuste to za chvíli znovu.";
 const dateFormat = new Intl.DateTimeFormat("cs-CZ", { timeZone: "Europe/Prague", day: "numeric", month: "numeric", year: "numeric" });
 const timeFormat = new Intl.DateTimeFormat("cs-CZ", { timeZone: "Europe/Prague", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+// The Prague day as YYYY-MM-DD, the same format as the date inputs, so the filter uses the day the table shows.
+const dayKeyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague", year: "numeric", month: "2-digit", day: "2-digit" });
 
 const actionLabels: Record<string, string> = {
   "reservation/create": "Vytvoření rezervace",
@@ -80,13 +82,13 @@ function detailEntries(details: unknown): [string, string][] {
 }
 
 function matches(record: AuditLogItem, filters: Filters): boolean {
-  const created = new Date(record.createdAt);
+  const day = dayKeyFormat.format(new Date(record.createdAt));
   const user = filters.user.trim().toLowerCase();
   if (filters.action && record.action !== filters.action) return false;
   if (filters.entityType && record.entityType !== filters.entityType) return false;
   if (user && !(record.userId ?? "").toLowerCase().includes(user)) return false;
-  if (filters.from && created < new Date(`${filters.from}T00:00:00`)) return false;
-  if (filters.to && created > new Date(`${filters.to}T23:59:59.999`)) return false;
+  if (filters.from && day < filters.from) return false;
+  if (filters.to && day > filters.to) return false;
   return true;
 }
 
