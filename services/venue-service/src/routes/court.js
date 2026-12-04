@@ -254,22 +254,34 @@ router.post("/create", async (req, res) => {
   let court;
 
   try {
-    court = await db.court.create({
-      data: {
-        venueId,
-        name,
-        sport,
-        surface,
-        indoor,
-      },
-      select: {
-        id: true,
-        venueId: true,
-        name: true,
-        sport: true,
-        surface: true,
-        indoor: true,
-      },
+    court = await db.$transaction(async (tx) => {
+      const created = await tx.court.create({
+        data: {
+          venueId,
+          name,
+          sport,
+          surface,
+          indoor,
+        },
+        select: {
+          id: true,
+          venueId: true,
+          name: true,
+          sport: true,
+          surface: true,
+          indoor: true,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId,
+          action: "court/create",
+          entityType: "Court",
+          entityId: created.id,
+          details: { venueId, name, sport, surface, indoor },
+        },
+      });
+      return created;
     });
   } catch (error) {
     if (error.code === "P2002") {

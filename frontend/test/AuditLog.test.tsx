@@ -89,6 +89,22 @@ describe("AuditLog", () => {
     expect(screen.getByText("450")).toBeTruthy();
   });
 
+  it("labels venue and court creation and venue activation changes", async () => {
+    api.getAllAuditLogs.mockResolvedValue([
+      record({ id: "a1", action: "venue/create", entityType: "Venue", entityId: "v1" }),
+      record({ id: "a2", action: "court/create", entityType: "Court", entityId: "c1" }),
+      record({ id: "a3", action: "venue/setActive", entityType: "Venue", entityId: "v2", details: { name: "Padel", active: false } }),
+      record({ id: "a4", action: "venue/setActive", entityType: "Venue", entityId: "v3", details: { name: "Padel", active: true } }),
+    ]);
+    render(<AuditLog />);
+
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText("Vytvoření sportoviště")).toBeTruthy();
+    expect(within(table).getByText("Přidání kurtu")).toBeTruthy();
+    expect(within(table).getByText("Deaktivace sportoviště")).toBeTruthy();
+    expect(within(table).getByText("Aktivace sportoviště")).toBeTruthy();
+  });
+
   it("filters by object type", async () => {
     api.getAllAuditLogs.mockResolvedValue([
       record({ id: "a1", entityId: "r1" }),

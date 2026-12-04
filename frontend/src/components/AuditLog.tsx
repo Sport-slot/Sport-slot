@@ -25,7 +25,10 @@ const actionLabels: Record<string, string> = {
   "reservation/create": "Vytvoření rezervace",
   "reservation/update": "Změna termínu rezervace",
   "reservation/cancel": "Zrušení rezervace",
+  "venue/create": "Vytvoření sportoviště",
   "venue/update": "Úprava sportoviště",
+  "venue/setActive": "Aktivace / deaktivace sportoviště",
+  "court/create": "Přidání kurtu",
   "court/update": "Úprava kurtu",
   "court/delete": "Odebrání kurtu",
   "priceRule/create": "Nastavení ceníku",
@@ -47,7 +50,12 @@ const toneByVerb: { match: RegExp; className: string }[] = [
   { match: /\/(approve)$/, className: "bg-violet-100 text-violet-900 dark:bg-violet-950/60 dark:text-violet-100" },
 ];
 
-function actionLabel(action: string): string {
+function actionLabel(action: string, details?: unknown): string {
+  if (action === "venue/setActive" && details !== null && typeof details === "object") {
+    const { active } = details as { active?: unknown };
+    if (active === true) return "Aktivace sportoviště";
+    if (active === false) return "Deaktivace sportoviště";
+  }
   return actionLabels[action] ?? action;
 }
 
@@ -275,7 +283,7 @@ export function AuditLog() {
                           <span className="block text-xs text-muted">{timeFormat.format(created)}</span>
                         </td>
                         <td className="px-4 py-3">
-                          <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${actionTone(record.action)}`}>{actionLabel(record.action)}</span>
+                          <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${actionTone(record.action)}`}>{actionLabel(record.action, record.details)}</span>
                           <span className="mt-1 block font-mono text-[11px] text-muted">{record.action}</span>
                         </td>
                         <td className="px-4 py-3">
