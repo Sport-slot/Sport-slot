@@ -47,19 +47,52 @@ describe("CourtEditDialog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("validates the name and keeps the dialog open on an API error", async () => {
+  it("marks an empty name as wrong and saves once it is filled in", async () => {
+    api.updateCourt.mockResolvedValue(court);
+    const user = userEvent.setup();
+    render(<CourtEditDialog court={court} onSaved={vi.fn()} onClose={vi.fn()} />);
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    const name = within(dialog).getByLabelText("Název kurtu");
+
+    await user.clear(name);
+    await user.click(within(dialog).getByRole("button", { name: "Uložit změny", hidden: true }));
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(within(dialog).getByText("Vyplňte název kurtu.").closest("p")?.id).toBe(name.getAttribute("aria-describedby"));
+    expect(api.updateCourt).not.toHaveBeenCalled();
+
+    await user.type(name, "Kurt 1");
+    expect(name.getAttribute("aria-invalid")).toBe("false");
+    await user.click(within(dialog).getByRole("button", { name: "Uložit změny", hidden: true }));
+    expect(api.updateCourt).toHaveBeenCalledWith({ id: "c1", name: "Kurt 1", sport: "tenis", surface: "Antuka", indoor: false });
+  });
+
+  it("marks an empty surface as wrong and saves once it is filled in", async () => {
+    api.updateCourt.mockResolvedValue(court);
+    const user = userEvent.setup();
+    render(<CourtEditDialog court={court} onSaved={vi.fn()} onClose={vi.fn()} />);
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    const surface = within(dialog).getByLabelText("Povrch");
+
+    await user.clear(surface);
+    await user.type(surface, "   ");
+    await user.click(within(dialog).getByRole("button", { name: "Uložit změny", hidden: true }));
+    expect(api.updateCourt).not.toHaveBeenCalled();
+    expect(surface.getAttribute("aria-invalid")).toBe("true");
+    expect(within(dialog).getByText("Vyplňte povrch kurtu.")).toBeTruthy();
+
+    await user.clear(surface);
+    await user.type(surface, "Tartan");
+    await user.click(within(dialog).getByRole("button", { name: "Uložit změny", hidden: true }));
+    expect(api.updateCourt).toHaveBeenCalledWith({ id: "c1", name: "Kurt 1", sport: "tenis", surface: "Tartan", indoor: false });
+  });
+
+  it("shows an API error in the dialog and keeps it open", async () => {
     const onClose = vi.fn();
     api.updateCourt.mockRejectedValue(new ApiError(400, "court/update/invalidDtoIn", "Neplatný povrch."));
     const user = userEvent.setup();
     render(<CourtEditDialog court={court} onSaved={vi.fn()} onClose={onClose} />);
     const dialog = screen.getByRole("dialog", { hidden: true });
 
-    await user.clear(within(dialog).getByLabelText("Název kurtu"));
-    await user.click(within(dialog).getByRole("button", { name: "Uložit změny", hidden: true }));
-    expect(within(dialog).getByRole("alert", { hidden: true }).textContent).toContain("Zadejte název kurtu.");
-    expect(api.updateCourt).not.toHaveBeenCalled();
-
-    await user.type(within(dialog).getByLabelText("Název kurtu"), "Kurt 1");
     await user.click(within(dialog).getByRole("button", { name: "Uložit změny", hidden: true }));
     expect((await within(dialog).findByRole("alert", { hidden: true })).textContent).toContain("Neplatný povrch.");
     expect(onClose).not.toHaveBeenCalled();
