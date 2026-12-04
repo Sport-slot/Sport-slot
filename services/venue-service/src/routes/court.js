@@ -27,6 +27,43 @@ function parsePageNumber(value, defaultValue, minimum) {
   return number;
 }
 
+function checkCourtFields(dtoIn, invalidTypeKeyMap, invalidValueKeyMap) {
+  for (const [key, maxLength] of [
+    ["name", 50],
+    ["sport", 50],
+    ["surface", 100],
+  ]) {
+    const value = dtoIn[key];
+
+    if (value === undefined) continue;
+
+    if (typeof value !== "string") {
+      invalidTypeKeyMap[key] = `${key} musí být řetězec.`;
+    } else if (
+      value.length < 1 ||
+      value.length > maxLength ||
+      !/\S/.test(value)
+    ) {
+      invalidValueKeyMap[key] =
+        `${key} musí obsahovat 1 až ${maxLength} znaků a nesmí být prázdný.`;
+    }
+  }
+
+  if (dtoIn.indoor !== undefined && typeof dtoIn.indoor !== "boolean") {
+    invalidTypeKeyMap.indoor = "indoor musí být boolean.";
+  }
+}
+
+function requireJsonObject(dtoIn) {
+  if (!dtoIn || typeof dtoIn !== "object" || Array.isArray(dtoIn)) {
+    throw invalidDtoIn({
+      invalidTypeKeyMap: {
+        dtoIn: "Tělo požadavku musí být JSON objekt.",
+      },
+    });
+  }
+}
+
 export function createCourtRouter({
   db,
   gatewaySecret = process.env.GATEWAY_SECRET,
@@ -158,13 +195,7 @@ router.post("/create", async (req, res) => {
   // 2. Validate the request body.
   const dtoIn = req.body;
 
-  if (!dtoIn || typeof dtoIn !== "object" || Array.isArray(dtoIn)) {
-    throw invalidDtoIn({
-      invalidTypeKeyMap: {
-        dtoIn: "Tělo požadavku musí být JSON objekt.",
-      },
-    });
-  }
+  requireJsonObject(dtoIn);
 
   const requiredKeys = [
     "venueId",
@@ -194,30 +225,7 @@ router.post("/create", async (req, res) => {
     }
   }
 
-  for (const [key, maxLength] of [
-    ["name", 50],
-    ["sport", 50],
-    ["surface", 100],
-  ]) {
-    const value = dtoIn[key];
-
-    if (value === undefined) continue;
-
-    if (typeof value !== "string") {
-      invalidTypeKeyMap[key] = `${key} musí být řetězec.`;
-    } else if (
-      value.length < 1 ||
-      value.length > maxLength ||
-      !/\S/.test(value)
-    ) {
-      invalidValueKeyMap[key] =
-        `${key} musí obsahovat 1 až ${maxLength} znaků a nesmí být prázdný.`;
-    }
-  }
-
-  if (indoor !== undefined && typeof indoor !== "boolean") {
-    invalidTypeKeyMap.indoor = "indoor musí být boolean.";
-  }
+  checkCourtFields(dtoIn, invalidTypeKeyMap, invalidValueKeyMap);
 
   if (
     Object.keys(missingKeyMap).length ||
@@ -305,14 +313,37 @@ router.post("/create", async (req, res) => {
 
 router.post("/update", async (req, res) => {
   const managerId = managerIdFromGateway(req, gatewaySecret);
-  const { id, name, sport, surface, indoor } = req.body;
-  if (!id) {
-    throw invalidDtoIn({
-      missingKeyMap: {
-        id: "id je povinny"
-      }
-    })
+  const dtoIn = req.body;
+
+  requireJsonObject(dtoIn);
+
+  const missingKeyMap = {};
+  const invalidTypeKeyMap = {};
+  const invalidValueKeyMap = {};
+  const { id, name, sport, surface, indoor } = dtoIn;
+
+  if (id === undefined) {
+    missingKeyMap.id = "id je povinný.";
+  } else if (typeof id !== "string") {
+    invalidTypeKeyMap.id = "id musí být řetězec.";
+  } else if (!UUID_PATTERN.test(id)) {
+    invalidValueKeyMap.id = "id musí být platné UUID.";
   }
+
+  checkCourtFields(dtoIn, invalidTypeKeyMap, invalidValueKeyMap);
+
+  if (
+    Object.keys(missingKeyMap).length ||
+    Object.keys(invalidTypeKeyMap).length ||
+    Object.keys(invalidValueKeyMap).length
+  ) {
+    throw invalidDtoIn({
+      missingKeyMap,
+      invalidTypeKeyMap,
+      invalidValueKeyMap,
+    });
+  }
+
   const court = await db.court.findUnique({
     where: {id},
     include: {
@@ -338,41 +369,69 @@ router.post("/update", async (req, res) => {
     ...(indoor !== undefined && { indoor }),
   };
 
-    const updated = await db.$transaction(async (tx) => {
-    const result = await tx.court.update({
-      where: { id },
-      data,
-    });
+  let updated;
 
-     await tx.auditLog.create({
-      data: {
-        userId: managerId,
-        action: "court/update",
-        entityType: "Court",
-        entityId: id,
-        details: {
-          before: {
-            name: court.name,
-            sport: court.sport,
-            surface: court.surface,
-            indoor: court.indoor,
+  try {
+    updated = await db.$transaction(async (tx) => {
+      const result = await tx.court.update({
+        where: { id },
+        data,
+      });
+
+      await tx.auditLog.create({
+        data: {
+          userId: managerId,
+          action: "court/update",
+          entityType: "Court",
+          entityId: id,
+          details: {
+            before: {
+              name: court.name,
+              sport: court.sport,
+              surface: court.surface,
+              indoor: court.indoor,
+            },
+            after: data,
           },
-          after: data,
         },
-      },
 
+      });
+      return result;
     });
-    return result; 
-  });
+  } catch (error) {
+    if (error.code === "P2002") {
+      throw new AppError(
+        "courtAlreadyExists",
+        "Kurt s tímto názvem už existuje.",
+        409,
+        { id, name },
+      );
+    }
 
-  res.json(updated);
+    throw error;
+  }
+
+  res.json({
+    ...updated,
+    uuAppErrorMap: unsupportedKeys(req, dtoIn, [
+      "id",
+      "name",
+      "sport",
+      "surface",
+      "indoor",
+    ]),
+  });
 
 
 });
 
 router.post("/delete", async (req, res) => {
   const managerId = managerIdFromGateway(req, gatewaySecret);
-  const { id } = req.body;
+  const dtoIn = req.body;
+
+  requireJsonObject(dtoIn);
+
+  const { id } = dtoIn;
   if (!id) {
   throw invalidDtoIn({
     missingKeyMap: {
@@ -443,8 +502,9 @@ await db.$transaction(async (tx) => {
 });
   	
   res.json({
-  id,
-  deleted: true,
+    id,
+    deleted: true,
+    uuAppErrorMap: unsupportedKeys(req, dtoIn, ["id"]),
   });
 });
 

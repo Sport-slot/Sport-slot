@@ -538,3 +538,138 @@ test("POST /court/delete rejects manager who does not own the court", async () =
 
   assert.equal(response.status, 403);
 });
+
+// Fake db for update: records every call so tests can assert on side effects.
+function createUpdateDb({ updateError } = {}) {
+  const calls = { findUnique: 0, update: 0 };
+
+  const db = {
+    $transaction: async (callback) => callback(db),
+    court: {
+      findUnique: async () => {
+        calls.findUnique += 1;
+        return {
+          id: COURT_ID,
+          name: "Původní hřiště",
+          sport: "volejbal",
+          surface: "beton",
+          indoor: false,
+          venue: { managerId: MANAGER_ID },
+        };
+      },
+      update: async ({ data }) => {
+        calls.update += 1;
+        if (updateError) throw updateError;
+        return { id: COURT_ID, ...data };
+      },
+    },
+    auditLog: { create: async () => {} },
+  };
+
+  return { db, calls };
+}
+
+test("POST /court/update rejects an id that is not a UUID", async () => {
+  const { db, calls } = createUpdateDb();
+
+  const response = await managerHeaders(
+    request(createAuthorizedApp(db)).post("/court/update"),
+  ).send({ id: "abc", name: "Nové jméno" });
+
+  assert.equal(response.status, 400);
+  assert.ok(
+    response.body.uuAppErrorMap["court/update/invalidDtoIn"].paramMap
+      .invalidValueKeyMap.id,
+  );
+  assert.equal(calls.findUnique, 0);
+});
+
+for (const [label, patch] of [
+  ["an empty name", { name: "" }],
+  ["a whitespace-only name", { name: "   " }],
+  ["an empty sport", { sport: "" }],
+  ["a 51-character name", { name: "a".repeat(51) }],
+  ["a non-boolean indoor", { indoor: "yes" }],
+]) {
+  test(`POST /court/update rejects ${label}`, async () => {
+    const { db, calls } = createUpdateDb();
+
+    const response = await managerHeaders(
+      request(createAuthorizedApp(db)).post("/court/update"),
+    ).send({ id: COURT_ID, ...patch });
+
+    assert.equal(response.status, 400);
+    assert.ok(response.body.uuAppErrorMap["court/update/invalidDtoIn"]);
+    assert.equal(calls.update, 0);
+  });
+}
+
+test("POST /court/update returns 409 for a duplicate court name", async () => {
+  const { db } = createUpdateDb({
+    updateError: Object.assign(new Error("Unique constraint"), {
+      code: "P2002",
+    }),
+  });
+
+  const response = await managerHeaders(
+    request(createAuthorizedApp(db)).post("/court/update"),
+  ).send({ id: COURT_ID, name: "Existující hřiště" });
+
+  assert.equal(response.status, 409);
+  assert.equal(
+    response.body.uuAppErrorMap["court/update/courtAlreadyExists"].type,
+    "error",
+  );
+});
+
+test("POST /court/update returns uuAppErrorMap and warns about unknown keys", async () => {
+  const { db } = createUpdateDb();
+
+  const ok = await managerHeaders(
+    request(createAuthorizedApp(db)).post("/court/update"),
+  ).send(UPDATE_DTO);
+
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.body.uuAppErrorMap, {});
+
+  const withExtra = await managerHeaders(
+    request(createAuthorizedApp(db)).post("/court/update"),
+  ).send({ ...UPDATE_DTO, foo: 1 });
+
+  assert.equal(withExtra.status, 200);
+  assert.equal(
+    withExtra.body.uuAppErrorMap["court/update/unsupportedKeys"].type,
+    "warning",
+  );
+});
+
+test("POST /court/delete returns uuAppErrorMap and warns about unknown keys", async () => {
+  const db = {
+    $transaction: async (callback) => callback(db),
+    court: {
+      findUnique: async () => ({
+        id: COURT_ID,
+        venue: { managerId: MANAGER_ID },
+      }),
+      delete: async () => {},
+    },
+    priceRule: { deleteMany: async () => ({ count: 0 }) },
+    auditLog: { create: async () => {} },
+  };
+
+  const ok = await managerHeaders(
+    request(createAuthorizedApp(db)).post("/court/delete"),
+  ).send(DELETE_DTO);
+
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.body.uuAppErrorMap, {});
+
+  const withExtra = await managerHeaders(
+    request(createAuthorizedApp(db)).post("/court/delete"),
+  ).send({ ...DELETE_DTO, foo: 1 });
+
+  assert.equal(
+    withExtra.body.uuAppErrorMap["court/delete/unsupportedKeys"].type,
+    "warning",
+  );
+});

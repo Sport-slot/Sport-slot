@@ -146,6 +146,22 @@ Hodnocení (průměr recenzí) zatím venue/list ani venue/get nevrací. Recenze
 * **dtoOut:** `id, venueId, name, sport, surface, indoor`.
 * **Chyby:** `court/create/invalidDtoIn` (400), `notAuthenticated` (401), `notAuthorized` (403 – chybí role nebo cizí sportoviště), `court/create/venueDoesNotExist` (404), `court/create/courtAlreadyExists` (409 – název kurtu ve sportovišti už existuje).
 
+### `POST court/update`
+* **Popis:** Úprava kurtu. Posílají se jen měněné údaje.
+* **Práva:** Správce (role `PLAYER` + `MANAGER`), který je vlastníkem sportoviště kurtu.
+* **dtoIn (JSON):** `id` (UUID, povinné) a volitelně `name` (1–50 znaků), `sport` (1–50), `surface` (1–100), `indoor` (boolean). Textové údaje nesmí být prázdné ani jen z mezer.
+* **dtoOut:** `id, venueId, name, sport, surface, indoor`.
+* **Pravidla:** Úprava a záznam do audit logu (`court/update`) se uloží v jednom zápisu. Název musí zůstat unikátní v rámci sportoviště.
+* **Chyby:** `court/update/invalidDtoIn` (400, i když `id` není platné UUID nebo tělo není JSON objekt), `notAuthenticated` (401), `notAuthorized` (403 – chybí role nebo cizí sportoviště), `court/update/courtDoesNotExist` (404), `court/update/courtAlreadyExists` (409 – název kurtu ve sportovišti už existuje), varování `court/update/unsupportedKeys`.
+
+### `POST court/delete`
+* **Popis:** Smazání kurtu včetně jeho pravidel ceníku.
+* **Práva:** Správce (role `PLAYER` + `MANAGER`), který je vlastníkem sportoviště kurtu.
+* **dtoIn (JSON):** `id` (UUID).
+* **dtoOut:** `id, deleted` (vždy `true`).
+* **Pravidla:** Smazání kurtu, jeho pravidel ceníku a záznam do audit logu (`court/delete`) se provede v jedné transakci.
+* **Chyby:** `court/delete/invalidDtoIn` (400, i když `id` není platné UUID nebo tělo není JSON objekt), `notAuthenticated` (401), `notAuthorized` (403 – chybí role nebo cizí sportoviště), `court/delete/courtDoesNotExist` (404), varování `court/delete/unsupportedKeys`.
+
 ### `GET court/list`
 * **Popis:** Získání seznamu všech kurtů daného sportoviště (US 5).
 * **Práva:** Návštěvník i Hráč.
