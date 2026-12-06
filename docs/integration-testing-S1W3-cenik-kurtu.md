@@ -5,6 +5,7 @@ Prostředí: https://sport-slot.vercel.app/, Google Chrome ve Windows
 Účet: přihlášený správce MANAGER, vlastník testovacího sportoviště
 Testovací kurt: QA Kurt S2
 Odkaz: https://sport-slot.vercel.app/venues/78b0aba1-21ac-44ac-81d0-55faaaf8ceee/courts/e44d97bd-6d77-4f1a-8eed-0d6248836af7/prices
+Tester: Vladislav Diatel
 
 ## Průběh testu
 
