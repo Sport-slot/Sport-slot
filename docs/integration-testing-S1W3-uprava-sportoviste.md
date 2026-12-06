@@ -1,11 +1,18 @@
 # Integrační testování FE a BE – Správce upraví sportoviště
 
 Datum: 2. 12. 2026
+
 Prostředí: https://sport-slot.vercel.app/, Google Chrome ve Windows
+
 Účet: přihlášený správce MANAGER, vlastník testovacího sportoviště
+
 Testovací sportoviště: QA Vlad S2 02-12-2026
+
 Odkaz: https://sport-slot.vercel.app/venues/78b0aba1-21ac-44ac-81d0-55faaaf8ceee
+
 Formulář: https://sport-slot.vercel.app/venues/78b0aba1-21ac-44ac-81d0-55faaaf8ceee/edit
+
+Tester: Vladislav Diatel
 
 Příprava
 
