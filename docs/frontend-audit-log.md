@@ -10,18 +10,31 @@ O přístup se stará `RequireRole`. Během ověřování účtu zobrazí načí
 
 ## Co stránka zobrazuje
 
-Tabulka obsahuje datum a čas události, ID uživatele, akci, typ objektu a ID objektu. Čas je zobrazený česky v pásmu `Europe/Prague`. Pokud událost nemá `userId`, ve sloupci uživatele se zobrazí „Systém“. Pole `details` se v tabulce nezobrazuje.
+V záhlaví je nadpis, krátký popis a tlačítko **Obnovit**, které znovu načte záznamy. Pod ním jsou tři přehledové karty: **Záznamů celkem**, **Za posledních 24 h** a **Uživatelů v záznamech** (počet různých `userId`).
 
-Nad tabulkou jsou čtyři filtry:
+Tabulka má sloupce:
 
-- **Typ akce** — Výběr konkrétní akce nebo všech akcí. Nabídka vychází z načtených záznamů.
+- **Čas** — datum a pod ním čas se sekundami, česky v pásmu `Europe/Prague`.
+- **Akce** — český název akce v barevném štítku (vytvoření zeleně, úprava modře, zrušení a smazání červeně, schválení fialově) a pod ním technický kód, např. `reservation/cancel`.
+- **Objekt** — český název typu objektu (Rezervace, Sportoviště, Kurt, Ceník, Žádost správce) a zkrácené ID objektu.
+- **Uživatel** — zkrácené ID uživatele; pokud událost nemá `userId`, zobrazí se štítek „Systém“.
+- **Detail** — u záznamu s vyplněným polem `details` tlačítko, které pod řádkem rozbalí jednotlivé položky detailu (klíč a hodnota).
+
+Dlouhá ID se zkracují na prvních 8 znaků se třemi tečkami; celé ID je vidět po najetí myší. Akce a typy objektů bez českého názvu se zobrazí technickým kódem.
+
+Nad tabulkou je pět filtrů:
+
+- **Typ akce** — Výběr konkrétní akce nebo všech akcí. Nabídka vychází z načtených záznamů a ukazuje české názvy.
+- **Objekt** — Výběr typu objektu nebo všech objektů.
 - **Uživatel** — Hledání podle části ID uživatele, bez rozlišení velkých a malých písmen.
 - **Od** — Počáteční datum období.
 - **Do** — Koncové datum období.
 
+Datumový filtr porovnává pražský den záznamu, tedy stejný den, který ukazuje tabulka, bez ohledu na časové pásmo prohlížeče.
+
 Tlačítko **Filtrovat** použije vyplněné hodnoty a vrátí přehled na první stránku. **Zrušit filtry** vymaže celý filtr i případnou validační chybu. Pokud je datum „od“ pozdější než „do“, zobrazí se zpráva „Datum „od“ musí být dřív nebo stejné jako „do“.“ a původní filtr zůstane zachovaný.
 
-Výsledky se zobrazují po 50 záznamech. Tlačítka **Předchozí** a **Další** jsou na začátku a konci seznamu podle potřeby zakázaná. Vedle přehledu je uveden počet vyfiltrovaných a celkem načtených záznamů.
+Výsledky se zobrazují po 50 záznamech. Tlačítka **Předchozí** a **Další** jsou na začátku a konci seznamu podle potřeby zakázaná. Nad tabulkou je uveden počet vyfiltrovaných a celkem načtených záznamů, při použitém filtru s poznámkou „(filtrováno)“.
 
 ## Načítání dat a chyby
 
@@ -34,26 +47,26 @@ Authorization: Bearer <JWT>
 
 Odpověď obsahuje `itemList` a `pageInfo`. Záznam má pole `id`, `userId`, `action`, `entityType`, `entityId`, `details` a `createdAt`. Backend řadí záznamy od nejnovějšího podle `createdAt`.
 
-Helper načítá po 100 záznamech, nejvýše 50 stránek. Filtrování a stránkování výsledků pak probíhá v prohlížeči. Rozepsané filtry jsou uložené ve stavu `form`, použité filtry ve `filters` a aktuální stránka v `page`.
+Helper načítá po 100 záznamech, dokud nemá všechny podle `pageInfo.total`, a záznamy deduplikuje podle `id`. Filtrování a stránkování výsledků pak probíhá v prohlížeči. Rozepsané filtry jsou uložené ve stavu `form`, použité filtry ve `filters` a aktuální stránka v `page`.
 
-- Při načítání se zobrazí „Načítám záznamy…“.
-- Prázdný audit zobrazí „Audit log je zatím prázdný.“.
+- Při načítání se zobrazí skeleton ve tvaru tabulky.
+- Prázdný audit zobrazí „Audit log je zatím prázdný.“ s vysvětlením, kdy záznamy přibudou.
 - Pokud nic neodpovídá filtru, zobrazí se „Filtru neodpovídají žádné záznamy.“ a možnost filtry zrušit.
-- Při chybě API se zobrazí zpráva z `uuAppErrorMap`. Síťová chyba má obecnou zprávu. Tlačítko **Zkusit znovu** zopakuje načtení.
+- Při chybě API se zobrazí „Audit log se nepodařilo načíst“ se zprávou z `uuAppErrorMap`. Síťová chyba má obecnou zprávu. Tlačítko **Zkusit znovu** zopakuje načtení.
 
 ## Omezení aktuální verze
 
-Načítání končí po 5000 záznamech bez upozornění. Starší události proto nejsou dostupné ani přes filtr. Vhodným řešením je přesunout filtrování a stránkování na backend, případně omezení v rozhraní výslovně uvést.
+Celá historie se načítá do prohlížeče a filtruje se tam. Při velkém počtu záznamů tak bude první načtení pomalejší; vhodným dalším krokem je přesunout filtrování a stránkování na backend (`audit/list` už filtr `action` a `entityType` podporuje).
 
-Datumový filtr navíc počítá hranice dne v časovém pásmu prohlížeče, zatímco tabulka používá Prahu. Mimo pražské pásmo tak může událost kolem půlnoci spadnout do jiného dne filtru. Oba případy byly reprodukovány při code review.
+Filtry nejsou uložené v URL, po obnovení stránky se vrátí do výchozího stavu.
 
 ## Soubory a testy
 
 - [Stránka AuditLogPage](../frontend/src/app/admin/auditLog/page.tsx)
 - [Komponenta AuditLog](../frontend/src/components/AuditLog.tsx)
 - [API helpery](../frontend/src/lib/api.ts) — `getAuditLogList`, `getAllAuditLogs`
-- [Testy AuditLog](../frontend/test/AuditLog.test.tsx) — chyba a opakování načtení, filtr uživatele, neplatné období
+- [Testy AuditLog](../frontend/test/AuditLog.test.tsx) — chyba a opakování načtení, filtr uživatele, neplatné období, pražský den ve filtru, české názvy a rozbalení detailu, názvy akcí sportoviště a kurtu, filtr objektu
 
-Při lokální kontrole prošly všechny 3 testy komponenty. Kontrola nezahrnovala ruční průchod nasazenou aplikací ani skutečnou databázi.
+Při lokální kontrole prošlo všech 7 testů komponenty. Kontrola nezahrnovala ruční průchod nasazenou aplikací ani skutečnou databázi.
 
-Dokumentace odpovídá commitu `31cf604` z větve `main`, ověřeno 29. 11. 2026.
+Dokumentace původně odpovídala commitu `31cf604` (29. 11. 2026). Aktualizována 9. 12. 2026 podle `main` po PR #65, #68, #69, #70, #73 a #76.
