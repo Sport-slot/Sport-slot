@@ -5,11 +5,27 @@ import { MyReservations } from "@/components/MyReservations";
 import { ApiError } from "@/lib/api";
 import type { Reservation } from "@/lib/reservations";
 
-const reservations = vi.hoisted(() => ({ listMyReservations: vi.fn(), cancelReservation: vi.fn() }));
+const reservations = vi.hoisted(() => ({
+  listMyReservations: vi.fn(),
+  cancelReservation: vi.fn(),
+  updateReservation: vi.fn(),
+  getCourtAvailability: vi.fn(),
+  listPriceRules: vi.fn(),
+}));
 
 vi.mock("@/lib/reservations", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/reservations")>()),
-  ...reservations,
+  listMyReservations: reservations.listMyReservations,
+  cancelReservation: reservations.cancelReservation,
+  updateReservation: reservations.updateReservation,
+}));
+vi.mock("@/lib/courts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/courts")>()),
+  getCourtAvailability: reservations.getCourtAvailability,
+}));
+vi.mock("@/lib/priceRules", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/priceRules")>()),
+  listPriceRules: reservations.listPriceRules,
 }));
 
 const hour = 60 * 60 * 1000;
@@ -42,6 +58,9 @@ function page(itemList: Reservation[], total = itemList.length, pageIndex = 0) {
 beforeEach(() => {
   reservations.listMyReservations.mockReset();
   reservations.cancelReservation.mockReset();
+  reservations.updateReservation.mockReset();
+  reservations.getCourtAvailability.mockReset();
+  reservations.listPriceRules.mockReset();
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.open = true; };
   HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) { this.open = false; };
 });
@@ -159,14 +178,85 @@ describe("MyReservations", () => {
   it("keeps the cancel action visible but disabled within 24 h of the start and explains why", async () => {
     reservations.listMyReservations.mockResolvedValue(page([reservation({ startInMs: 10 * hour })]));
     render(<MyReservations />);
-    expect(await screen.findByText("Zrušit lze nejpozději 24 h před začátkem.")).toBeTruthy();
+    expect(await screen.findByText("Změnit ani zrušit už nejde, lze to nejpozději 24 h před začátkem.")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Zrušit rezervaci:/ })).toHaveProperty("disabled", true);
   });
 
   it("tells the player until when a reservation can be cancelled", async () => {
     reservations.listMyReservations.mockResolvedValue(page([reservation({ startInMs: 3 * 24 * hour })]));
     render(<MyReservations />);
-    expect(await screen.findByText(/^Zrušit můžete do /)).toBeTruthy();
+    expect(await screen.findByText(/^Změnit nebo zrušit můžete do /)).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Zrušit rezervaci:/ })).toHaveProperty("disabled", false);
+  });
+
+  it("shows the change action next to cancel for a changeable reservation", async () => {
+    reservations.listMyReservations.mockResolvedValue(page([reservation()]));
+    render(<MyReservations />);
+    expect(await screen.findByRole("button", { name: /^Změnit termín:/ })).toHaveProperty("disabled", false);
+    expect(screen.getByRole("button", { name: /^Zrušit rezervaci:/ })).toBeTruthy();
+  });
+
+  it("keeps the change action visible but disabled within 24 h of the start, pointing at the hint", async () => {
+    reservations.listMyReservations.mockResolvedValue(page([reservation({ startInMs: 10 * hour })]));
+    render(<MyReservations />);
+    const button = await screen.findByRole("button", { name: /^Změnit termín:/ });
+    expect(button).toHaveProperty("disabled", true);
+    const hint = screen.getByText("Změnit ani zrušit už nejde, lze to nejpozději 24 h před začátkem.");
+    expect(button.getAttribute("aria-describedby")).toBe(hint.id);
+  });
+
+  it("does not offer a change for cancelled reservations or removed courts", async () => {
+    reservations.listMyReservations.mockResolvedValue(page([
+      reservation({ status: "CANCELLED", cancelledAt: "2026-11-26T10:00:00.000Z" }),
+      reservation({ id: "r2", courtName: null }),
+    ]));
+    render(<MyReservations />);
+    await screen.findAllByRole("article");
+    expect(screen.queryByRole("button", { name: /^Změnit termín:/ })).toBeNull();
+  });
+
+  it("patches the card in place after a successful change and announces it", async () => {
+    const start = Date.UTC(2099, 0, 5, 16);
+    const startAt = new Date(start).toISOString();
+    const endAt = new Date(start + hour).toISOString();
+    const movedStart = new Date(start + hour).toISOString();
+    const movedEnd = new Date(start + 2 * hour).toISOString();
+    reservations.listMyReservations.mockResolvedValue(page([reservation({ startAt, endAt })]));
+    reservations.listPriceRules.mockResolvedValue([{ id: "p", courtId: "c1", dayOfWeek: 1, startTime: "00:00", endTime: "24:00", pricePerHour: 400 }]);
+    reservations.getCourtAvailability.mockResolvedValue({
+      courtId: "c1",
+      venueId: "v1",
+      date: "2099-01-05",
+      dayOfWeek: 1,
+      openTime: "17:00",
+      closeTime: "19:00",
+      slotList: [
+        { startTime: "17:00", endTime: "18:00", startAt, endAt, free: false },
+        { startTime: "18:00", endTime: "19:00", startAt: movedStart, endAt: movedEnd, free: true },
+      ],
+      uuAppErrorMap: {},
+    });
+    reservations.updateReservation.mockResolvedValue({ ...reservation({ startAt: movedStart, endAt: movedEnd, totalPrice: 400 }) });
+    // Like a browser, closing the dialog fires "close", which unmounts the change dialog.
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.open = false;
+      this.dispatchEvent(new Event("close"));
+    };
+    const user = userEvent.setup();
+    render(<MyReservations />);
+
+    await user.click(await screen.findByRole("button", { name: /^Změnit termín:/ }));
+    const dialog = screen.getByRole("dialog", { name: "Změnit termín", hidden: true });
+    await user.click(await within(dialog).findByRole("button", { name: /18:00–19:00/, hidden: true }));
+    await user.click(within(dialog).getByRole("button", { name: "Změnit termín", hidden: true }));
+
+    expect(reservations.updateReservation).toHaveBeenCalledWith({ id: "r1", startAt: movedStart, endAt: movedEnd });
+    expect(await screen.findByText("Termín byl změněn.")).toBeTruthy();
+    expect(screen.getByText("Termín byl změněn.").closest("[role=status]")).toBeTruthy();
+    // The card and the (closed) cancel dialog both show the details, so look for any match.
+    expect(screen.getAllByText("400 Kč").length).toBeGreaterThan(0);
+    expect(screen.queryByText("350 Kč")).toBeNull();
+    expect(screen.getAllByText("18:00–19:00").length).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe("reservation-changed-r1"));
   });
 });

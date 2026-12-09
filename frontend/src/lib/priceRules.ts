@@ -1,4 +1,5 @@
 import { apiBaseUrl, authHeaders, toApiError, type DayOfWeek, type UuAppErrorMap } from "@/lib/api";
+import { isMockCourt, mockPriceRules } from "@/lib/reservations";
 import { daysOfWeek } from "@/lib/venueForm";
 
 export const maxPricePerHour = 99999999.99;
@@ -21,6 +22,9 @@ export type PriceRuleList = {
 };
 
 export async function listPriceRules(courtId: string): Promise<PriceRule[]> {
+  if (process.env.NEXT_PUBLIC_MOCK_ROLE && isMockCourt(courtId)) {
+    return mockPriceRules(courtId);
+  }
   const response = await fetch(`${apiBaseUrl}/priceRule/listByCourt?${new URLSearchParams({ courtId })}`);
   if (!response.ok) {
     throw await toApiError(response);

@@ -1,4 +1,5 @@
 import { apiBaseUrl, authHeaders, toApiError, type DayOfWeek, type UuAppErrorMap } from "@/lib/api";
+import { isMockCourt, mockCourtAvailability } from "@/lib/reservations";
 import type { Court } from "@/lib/venues";
 
 export const courtLimits = {
@@ -90,6 +91,9 @@ export type CourtAvailability = {
 };
 
 export async function getCourtAvailability(courtId: string, date: string): Promise<CourtAvailability> {
+  if (process.env.NEXT_PUBLIC_MOCK_ROLE && isMockCourt(courtId)) {
+    return mockCourtAvailability(courtId, date);
+  }
   const response = await fetch(`${apiBaseUrl}/court/availability?${new URLSearchParams({ courtId, date })}`);
   if (!response.ok) {
     throw await toApiError(response);
