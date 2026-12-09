@@ -43,15 +43,15 @@ function longDate(date: string): string {
   return `${longDayNames[dayOfWeekOf(date)]} ${day}. ${monthNames[month - 1]}`;
 }
 
-function priceAt(rules: PriceRule[], dayOfWeek: DayOfWeek, startTime: string): number | undefined {
+export function priceAt(rules: PriceRule[], dayOfWeek: DayOfWeek, startTime: string): number | undefined {
   return rules.find((rule) => rule.dayOfWeek === dayOfWeek && rule.startTime <= startTime && startTime < rule.endTime)?.pricePerHour;
 }
 
-function isPriced(rules: PriceRule[] | null, dayOfWeek: DayOfWeek, slot: CourtSlot): boolean {
+export function isPriced(rules: PriceRule[] | null, dayOfWeek: DayOfWeek, slot: CourtSlot): boolean {
   return rules === null || priceAt(rules, dayOfWeek, slot.startTime) !== undefined;
 }
 
-function freeRunFrom(slots: CourtSlot[], index: number, rules: PriceRule[] | null, dayOfWeek: DayOfWeek): CourtSlot[] {
+export function freeRunFrom(slots: CourtSlot[], index: number, rules: PriceRule[] | null, dayOfWeek: DayOfWeek): CourtSlot[] {
   const run = [slots[index]];
   for (let next = index + 1; next < slots.length; next++) {
     if (!slots[next].free || slots[next].startAt !== run[run.length - 1].endAt || !isPriced(rules, dayOfWeek, slots[next])) break;
@@ -132,10 +132,8 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
     setBookingDone(false);
   }
 
-  const dates = Array.from({ length: stripDays }, (_, index) => addDays(stripStart, index));
   const priceRules = rules?.courtId === courtId ? rules.items : null;
   const court = courts.find((item) => item.id === courtId) ?? courts[0];
-  const navButton = "hidden size-11 shrink-0 items-center justify-center rounded-full border border-line transition-colors hover:border-foreground disabled:pointer-events-none disabled:opacity-35 sm:flex";
 
   return (
     <section aria-labelledby="free-slots-title" className="mt-16 md:mt-20">
@@ -154,34 +152,7 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
         </div>
       )}
 
-      <div className="mt-4 flex items-center gap-2">
-        <button type="button" onClick={() => shiftStrip(-7)} disabled={stripStart <= today} aria-label="Dřívější dny" className={navButton}>
-          <CaretLeft size={16} aria-hidden="true" />
-        </button>
-        <div role="group" aria-label="Den" className="-mx-5 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-5 pb-1 sm:mx-0 sm:px-0">
-          {dates.map((day) => {
-            const selected = day === date;
-            const { day: dayNumber, month } = dateParts(day);
-            return (
-              <button
-                key={day}
-                type="button"
-                aria-pressed={selected}
-                aria-label={`${day === today ? "Dnes, " : ""}${longDate(day)}`}
-                onClick={() => pickDate(day)}
-                className={`flex min-w-14 flex-1 shrink-0 flex-col items-center rounded-2xl border px-2 py-2 transition-colors ${selected ? "border-foreground bg-foreground text-page" : "border-line hover:border-muted"}`}
-              >
-                <span className={`text-xs ${selected ? "text-page/70" : "text-muted"}`}>{day === today ? "Dnes" : shortDayNames[dayOfWeekOf(day)]}</span>
-                <span className="text-lg leading-tight font-semibold tabular-nums">{dayNumber}</span>
-                <span className={`text-[11px] ${selected ? "text-page/70" : "text-muted"}`}>{month}.</span>
-              </button>
-            );
-          })}
-        </div>
-        <button type="button" onClick={() => shiftStrip(7)} aria-label="Další dny" className={navButton}>
-          <CaretRight size={16} aria-hidden="true" />
-        </button>
-      </div>
+      <DayStrip today={today} stripStart={stripStart} date={date} onPick={pickDate} onShift={shiftStrip} />
 
       <div className="mt-8">
         {state.status === "loading" && (
@@ -225,22 +196,75 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
   );
 }
 
+const navButton = "hidden size-11 shrink-0 items-center justify-center rounded-full border border-line transition-colors hover:border-foreground disabled:pointer-events-none disabled:opacity-35 sm:flex";
+
+export function DayStrip({
+  today,
+  stripStart,
+  date,
+  onPick,
+  onShift,
+}: {
+  today: string;
+  stripStart: string;
+  date: string;
+  onPick: (day: string) => void;
+  onShift: (days: number) => void;
+}) {
+  const dates = Array.from({ length: stripDays }, (_, index) => addDays(stripStart, index));
+
+  return (
+    <div className="mt-4 flex items-center gap-2">
+      <button type="button" onClick={() => onShift(-7)} disabled={stripStart <= today} aria-label="Dřívější dny" className={navButton}>
+        <CaretLeft size={16} aria-hidden="true" />
+      </button>
+      <div role="group" aria-label="Den" className="-mx-5 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-5 pb-1 sm:mx-0 sm:px-0">
+        {dates.map((day) => {
+          const selected = day === date;
+          const { day: dayNumber, month } = dateParts(day);
+          return (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={selected}
+              aria-label={`${day === today ? "Dnes, " : ""}${longDate(day)}`}
+              onClick={() => onPick(day)}
+              className={`flex min-w-14 flex-1 shrink-0 flex-col items-center rounded-2xl border px-2 py-2 transition-colors ${selected ? "border-foreground bg-foreground text-page" : "border-line hover:border-muted"}`}
+            >
+              <span className={`text-xs ${selected ? "text-page/70" : "text-muted"}`}>{day === today ? "Dnes" : shortDayNames[dayOfWeekOf(day)]}</span>
+              <span className="text-lg leading-tight font-semibold tabular-nums">{dayNumber}</span>
+              <span className={`text-[11px] ${selected ? "text-page/70" : "text-muted"}`}>{month}.</span>
+            </button>
+          );
+        })}
+      </div>
+      <button type="button" onClick={() => onShift(7)} aria-label="Další dny" className={navButton}>
+        <CaretRight size={16} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 function slotState(slot: CourtSlot, now: number, priced: boolean): "free" | "unpriced" | "taken" | "past" {
   if (slot.free) return priced ? "free" : "unpriced";
   return Date.parse(slot.startAt) <= now ? "past" : "taken";
 }
 
-function DaySlots({
+export function DaySlots({
   availability,
   rules,
   selectedStartAts,
+  currentStartAts,
   onSelect,
 }: {
   availability: CourtAvailability;
   rules: PriceRule[] | null;
   selectedStartAts: string[];
+  /** Hours of the reservation being changed; also switches the grid from "open booking dialog" to "pick a start" wording. */
+  currentStartAts?: string[];
   onSelect: (index: number) => void;
 }) {
+  const picking = currentStartAts !== undefined;
   const now = Date.now();
   if (availability.openTime === null) {
     return <p className="rounded-2xl border border-dashed border-line px-6 py-10 text-center text-muted">Tento den je kurt zavřený. Vyberte jiný den.</p>;
@@ -271,12 +295,13 @@ function DaySlots({
         {groups.map((group) => (
           <div key={group.label}>
             <h4 className="text-sm font-semibold text-muted">{group.label}</h4>
-            <ul aria-label={`Termíny: ${group.label}`} className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <ul aria-label={`Termíny: ${group.label}`} className={`mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 ${picking ? "" : "lg:grid-cols-4"}`}>
               {group.slots.map((slot) => {
                 const index = availability.slotList.indexOf(slot);
                 const price = rules === null ? undefined : priceAt(rules, availability.dayOfWeek, slot.startTime);
                 const current = slotState(slot, now, isPriced(rules, availability.dayOfWeek, slot));
                 const selected = selectedStartAts.includes(slot.startAt);
+                const own = currentStartAts?.some((startAt) => Date.parse(startAt) === Date.parse(slot.startAt)) ?? false;
                 const tone = selected
                   ? "border-foreground bg-foreground text-page"
                   : current === "free"
@@ -289,6 +314,7 @@ function DaySlots({
                     <span>
                       <span className="block font-semibold tabular-nums">{slot.startTime}–{slot.endTime}</span>
                       <span className="block text-xs">{current === "free" ? "Volné" : current === "unpriced" ? "Bez ceny" : current === "taken" ? "Obsazeno" : "Proběhlo"}</span>
+                      {own && <span className="block text-xs font-semibold">Současný termín</span>}
                     </span>
                     {current === "free" && price !== undefined && <span className="font-semibold tabular-nums">{formatPrice(price)}</span>}
                   </>
@@ -296,11 +322,11 @@ function DaySlots({
                 return (
                   <li key={slot.startAt}>
                     {current === "free" ? (
-                      <button type="button" aria-haspopup="dialog" onClick={() => onSelect(index)} className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors ${tone}`}>
+                      <button type="button" {...(picking ? { "aria-pressed": selected } : { "aria-haspopup": "dialog" as const })} onClick={() => onSelect(index)} className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors ${own ? "ring-2 ring-brand-500/50 ring-offset-2 ring-offset-page " : ""}${tone}`}>
                         {content}
                       </button>
                     ) : (
-                      <div className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${tone}`}>{content}</div>
+                      <div className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${own ? "ring-2 ring-brand-500/50 ring-offset-2 ring-offset-page " : ""}${tone}`}>{content}</div>
                     )}
                   </li>
                 );
@@ -309,7 +335,11 @@ function DaySlots({
           </div>
         ))}
       </div>
-      {bookableCount > 0 && <p className="mt-6 text-sm text-muted">Klikněte na volnou hodinu. Délku rezervace zvolíte v dalším kroku.</p>}
+      {bookableCount > 0 && (
+        <p className="mt-6 text-sm text-muted">
+          {picking ? "Vyberte nový začátek. Délka rezervace zůstane stejná." : "Klikněte na volnou hodinu. Délku rezervace zvolíte v dalším kroku."}
+        </p>
+      )}
       {freeCount > bookableCount && (
         <p className="mt-6 text-sm text-muted">
           {bookableCount === 0

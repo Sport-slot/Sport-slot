@@ -77,4 +77,6 @@ Stránka je na `/reservations` (jen role `PLAYER`, odkaz „Moje rezervace“ je
 
 S nastaveným `NEXT_PUBLIC_MOCK_ROLE` místo API použije mock: pět rezervací v paměti prohlížeče vztažených k aktuálnímu času (za 3 dny, za 10 hodin = už nejde zrušit, včerejší odehraná, zrušená před týdnem a zrušená budoucí), stejné filtrování a řazení jako backend a stejná chyba `cancellationTooLate` (400).
 
+Termín jde změnit tlačítkem „Změnit termín“ (`ChangeReservationButton`): dialog nabídne volné hodiny kurtu (znovu používá `DayStrip` a `DaySlots` z `FreeSlots`), délka rezervace zůstává stejná a vybírá se jen nový začátek. `updateReservation()` volá `POST /api/reservation/update` s `{ id, startAt, endAt }`, platí stejná hranice 24 h před původním začátkem (`canChange()`) a vlastní hodiny rezervace se do obsazenosti nepočítají (`withOwnHoursFree()`). V mock režimu fungují i `getCourtAvailability()` a `listPriceRules()` pro mock kurty (hodiny 8–22, 300 Kč/h do 16:00 a 400 Kč/h potom), takže se změna času a ceny dá vyzkoušet bez API; kolizi s jinou mock rezervací na stejném kurtu vrátí chyba `slotNotAvailable`. Změny v mocku platí do obnovení stránky.
+
 Zrušená rezervace, která ještě neskončila, zůstává v záložce „Nadcházející“ s označením „Zrušeno“, i po obnovení stránky.

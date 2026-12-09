@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowClockwise, ArrowRight, CalendarBlank, CheckCircle, CircleNotch, Clock, WarningCircle, XCircle } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowRight, CalendarBlank, CalendarDots, CheckCircle, CircleNotch, Clock, WarningCircle, XCircle } from "@phosphor-icons/react";
 import { ApiError } from "@/lib/api";
 import { formatPrice } from "@/lib/priceRules";
 import {
   canCancel,
+  canChange,
   formatCancelDeadline,
   formatReservationDate,
   formatTimeRange,
@@ -16,6 +17,7 @@ import {
   type ReservationPeriod,
 } from "@/lib/reservations";
 import { CancelReservationButton } from "@/components/CancelReservationButton";
+import { ChangeReservationButton } from "@/components/ChangeReservationButton";
 
 type LoadState =
   | { status: "loading" }
@@ -39,6 +41,9 @@ export function MyReservations() {
   const [attempt, setAttempt] = useState(0);
   const [cancelledIds, setCancelledIds] = useState<string[]>([]);
   const [focusCancelledId, setFocusCancelledId] = useState<string | null>(null);
+  const [changedIds, setChangedIds] = useState<string[]>([]);
+  // A fresh object per change, so the card is focused again when the same one is changed twice.
+  const [focusChanged, setFocusChanged] = useState<{ id: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -58,6 +63,10 @@ export function MyReservations() {
   useEffect(() => {
     if (focusCancelledId) document.getElementById(`reservation-cancelled-${focusCancelledId}`)?.focus();
   }, [focusCancelledId]);
+
+  useEffect(() => {
+    if (focusChanged) document.getElementById(`reservation-changed-${focusChanged.id}`)?.focus();
+  }, [focusChanged]);
 
   async function loadMore() {
     if (state.status !== "done" || state.loadingMore) return;
@@ -82,6 +91,14 @@ export function MyReservations() {
       : current);
     setCancelledIds((ids) => [...ids, id]);
     setFocusCancelledId(id);
+  }
+
+  function patchChanged(id: string, patch: Pick<Reservation, "startAt" | "endAt" | "totalPrice">) {
+    setState((current) => current.status === "done"
+      ? { ...current, reservations: current.reservations.map((reservation) => (reservation.id === id ? { ...reservation, ...patch } : reservation)) }
+      : current);
+    setChangedIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
+    setFocusChanged({ id });
   }
 
   const now = new Date();
@@ -180,33 +197,64 @@ export function MyReservations() {
                         <CheckCircle size={16} aria-hidden="true" />Rezervace byla zrušena.
                       </p>
                     )}
+                    {changedIds.includes(reservation.id) && (
+                      <p id={`reservation-changed-${reservation.id}`} tabIndex={-1} role="status" className="mt-3 flex items-center gap-2 text-sm text-brand-900 outline-none dark:text-ball">
+                        <CheckCircle size={16} aria-hidden="true" />Termín byl změněn.
+                      </p>
+                    )}
                     {upcoming && (
                       <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
                         <p id={`cancel-hint-${reservation.id}`} className="text-sm text-muted">
-                          {canCancel(reservation, now)
-                            ? `Zrušit můžete do ${formatCancelDeadline(reservation.startAt)}.`
-                            : "Zrušit lze nejpozději 24 h před začátkem."}
+                          {reservation.courtName === null
+                            ? canCancel(reservation, now)
+                              ? `Zrušit můžete do ${formatCancelDeadline(reservation.startAt)}.`
+                              : "Zrušit lze nejpozději 24 h před začátkem."
+                            : canCancel(reservation, now)
+                              ? `Změnit nebo zrušit můžete do ${formatCancelDeadline(reservation.startAt)}.`
+                              : "Změnit ani zrušit už nejde, lze to nejpozději 24 h před začátkem."}
                         </p>
-                        {canCancel(reservation, now) ? (
-                          <CancelReservationButton
-                            reservation={reservation}
-                            venueLabel={venueLabel}
-                            courtLabel={courtLabel}
-                            dateLabel={dateLabel}
-                            timeLabel={timeLabel}
-                            onCancelled={(patch) => patchReservation(reservation.id, patch)}
-                          />
-                        ) : (
-                          <button
-                            type="button"
-                            disabled
-                            aria-describedby={`cancel-hint-${reservation.id}`}
-                            aria-label={`Zrušit rezervaci: ${venueLabel}, ${courtLabel}, ${dateLabel}, ${timeLabel}`}
-                            className="inline-flex min-h-11 cursor-not-allowed items-center justify-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold text-muted opacity-60"
-                          >
-                            <XCircle size={16} aria-hidden="true" /> Zrušit rezervaci
-                          </button>
-                        )}
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                          {reservation.courtName !== null && (canChange(reservation, now) ? (
+                            <ChangeReservationButton
+                              reservation={reservation}
+                              venueLabel={venueLabel}
+                              courtLabel={courtLabel}
+                              dateLabel={dateLabel}
+                              timeLabel={timeLabel}
+                              onChanged={(patch) => patchChanged(reservation.id, patch)}
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              disabled
+                              aria-describedby={`cancel-hint-${reservation.id}`}
+                              aria-label={`Změnit termín: ${venueLabel}, ${courtLabel}, ${dateLabel}, ${timeLabel}`}
+                              className="inline-flex min-h-11 cursor-not-allowed items-center justify-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold text-muted opacity-60"
+                            >
+                              <CalendarDots size={16} aria-hidden="true" /> Změnit termín
+                            </button>
+                          ))}
+                          {canCancel(reservation, now) ? (
+                            <CancelReservationButton
+                              reservation={reservation}
+                              venueLabel={venueLabel}
+                              courtLabel={courtLabel}
+                              dateLabel={dateLabel}
+                              timeLabel={timeLabel}
+                              onCancelled={(patch) => patchReservation(reservation.id, patch)}
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              disabled
+                              aria-describedby={`cancel-hint-${reservation.id}`}
+                              aria-label={`Zrušit rezervaci: ${venueLabel}, ${courtLabel}, ${dateLabel}, ${timeLabel}`}
+                              className="inline-flex min-h-11 cursor-not-allowed items-center justify-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold text-muted opacity-60"
+                            >
+                              <XCircle size={16} aria-hidden="true" /> Zrušit rezervaci
+                            </button>
+                          )}
+                        </div>
                       </div>
                     )}
                   </article>
