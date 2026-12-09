@@ -80,6 +80,7 @@ Veřejný je také `GET /health`.
 | POST | `/api/venue/create` |
 | POST | `/api/court/create` |
 | POST | `/api/priceRule/create` |
+| GET | `/api/reservation/listByVenue` |
 
 Ostatní požadavky směrované do mikroslužeb vyžadují platný JWT, ale aktuální Gateway pro ně neprovádí další specifickou kontrolu rolí.
 

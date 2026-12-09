@@ -39,6 +39,7 @@ const MANAGER_ENDPOINTS = new Set([
   "POST /api/court/update",
   "POST /api/court/delete",
   "POST /api/priceRule/create",
+  "GET /api/reservation/listByVenue",
 ]);
 
 const LOCAL_DEV_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"];
