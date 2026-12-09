@@ -29,3 +29,20 @@ export function minutesOfTime(time) {
 export function formatMinutes(minutes) {
 	return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 }
+
+// Okamžik, kdy v Praze začíná daný den (půlnoc místního času), jako Date v UTC.
+export function pragueDayStart(date) {
+	const [year, month, day] = date.split('-').map(Number)
+	const utcMidnight = Date.UTC(year, month - 1, day)
+	// Praha je UTC+1 nebo UTC+2; přechod času je ve 2:00, takže místní půlnoc vždy existuje.
+	for (const offsetHours of [1, 2]) {
+		const candidate = new Date(utcMidnight - offsetHours * 3600000)
+		const local = toPragueLocal(candidate)
+		if (local.date === date && local.minutes === 0) return candidate
+	}
+	throw new Error(`Cannot resolve the start of ${date} in ${TIME_ZONE}`)
+}
+
+export function nextDate(date) {
+	return new Date(Date.parse(`${date}T00:00:00Z`) + 86400000).toISOString().slice(0, 10)
+}
