@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, Buildings, CalendarCheck, ClipboardText, List, MagnifyingGlass, Plus, X } from "@phosphor-icons/react";
+import { ArrowRight, Buildings, CalendarCheck, ClipboardText, List, MagnifyingGlass, Plus, UserPlus, X } from "@phosphor-icons/react";
 import { Logo } from "@/components/Logo";
 import { UserMenu } from "@/components/UserMenu";
 import { loginPath, useAuth } from "@/lib/auth";
@@ -137,9 +137,14 @@ export function SiteHeader() {
             </>
           )}
           {user?.roles.includes("ADMIN") && (
-            <Link href="/admin/auditLog" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold hover:bg-surface">
-              <ClipboardText size={18} aria-hidden="true" /> Audit log
-            </Link>
+            <>
+              <Link href="/admin/managerRequests" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold hover:bg-surface">
+                <UserPlus size={18} aria-hidden="true" /> Žádosti správců
+              </Link>
+              <Link href="/admin/auditLog" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold hover:bg-surface">
+                <ClipboardText size={18} aria-hidden="true" /> Audit log
+              </Link>
+            </>
           )}
         </div>
       </nav>
