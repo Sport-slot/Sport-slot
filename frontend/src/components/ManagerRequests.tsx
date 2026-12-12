@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowClockwise, Check, CircleNotch, UserPlus, WarningCircle, X } from "@phosphor-icons/react";
 import { ApiError } from "@/lib/api";
+import { ModalShell } from "@/components/ModalShell";
 import {
   decideManagerRequest,
   listManagerRequests,
@@ -43,10 +44,8 @@ export function ManagerRequests() {
   const [status, setStatus] = useState<ManagerRequestStatus>("PENDING");
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [confirming, setConfirming] = useState<{ id: string; decision: ManagerRequestDecision } | null>(null);
-  const [pendingId, setPendingId] = useState<string | null>(null);
-  const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<{ item: ManagerRequest; name: string; decision: ManagerRequestDecision } | null>(null);
+  const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -63,42 +62,41 @@ export function ManagerRequests() {
     };
   }, [status, attempt]);
 
-  function resetRow() {
-    setConfirming(null);
-    setRowError(null);
-    setNotice(null);
-  }
-
   function selectStatus(next: ManagerRequestStatus) {
     setStatus(next);
-    resetRow();
+    setNotice(null);
   }
 
   function reload() {
     setAttempt((count) => count + 1);
-    resetRow();
+    setNotice(null);
   }
 
-  async function decide(id: string, name: string, decision: ManagerRequestDecision) {
-    setPendingId(id);
-    setRowError(null);
+  function removeItem(id: string) {
+    setState((current) =>
+      current.status === "done" ? { status: "done", items: current.items.filter((item) => item.id !== id) } : current,
+    );
+  }
+
+  function openConfirm(item: ManagerRequest, name: string, decision: ManagerRequestDecision) {
     setNotice(null);
-    try {
-      await decideManagerRequest(id, decision);
-      setState((current) =>
-        current.status === "done" ? { status: "done", items: current.items.filter((item) => item.id !== id) } : current,
-      );
-      setNotice(
+    setConfirming({ item, name, decision });
+  }
+
+  function handleDecided(id: string, name: string, decision: ManagerRequestDecision) {
+    removeItem(id);
+    setNotice({
+      tone: "success",
+      text:
         decision === "approve"
           ? `${name} je nově správce. Novou roli uvidí po dalším přihlášení.`
           : `Žádost uživatele ${name} byla zamítnuta.`,
-      );
-    } catch (caught) {
-      setRowError({ id, message: caught instanceof ApiError ? caught.message : "Žádost se nepodařilo vyřídit. Zkuste to znovu." });
-    } finally {
-      setConfirming(null);
-      setPendingId(null);
-    }
+    });
+  }
+
+  function handleGone(id: string, message: string) {
+    removeItem(id);
+    setNotice({ tone: "error", text: message });
   }
 
   const items = state.status === "done" ? state.items : [];
@@ -130,9 +128,14 @@ export function ManagerRequests() {
         ))}
       </div>
 
-      {notice && (
+      {notice?.tone === "success" && (
         <p role="status" className="mt-4 flex items-center gap-2 text-sm text-brand-900 dark:text-ball">
-          <Check size={16} aria-hidden="true" /> {notice}
+          <Check size={16} aria-hidden="true" /> {notice.text}
+        </p>
+      )}
+      {notice?.tone === "error" && (
+        <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
+          <WarningCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{notice.text}
         </p>
       )}
 
@@ -178,9 +181,6 @@ export function ManagerRequests() {
         <ul className="mt-8 grid gap-4">
           {items.map((item) => {
             const name = item.user?.name || item.user?.email || item.userId;
-            const busy = pendingId === item.id;
-            const confirmingHere = confirming?.id === item.id ? confirming.decision : null;
-            const approve = confirmingHere === "approve";
             return (
               <li key={item.id} className="rounded-2xl border border-line bg-page p-5">
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
@@ -200,44 +200,12 @@ export function ManagerRequests() {
                   <p className="mt-4 text-sm text-muted">Bez zprávy.</p>
                 )}
 
-                {rowError?.id === item.id && (
-                  <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
-                    <WarningCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{rowError.message}
-                  </p>
-                )}
-
-                {item.status === "PENDING" && confirmingHere && (
-                  <div className="mt-4 flex flex-col gap-3 rounded-xl bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-sm font-semibold">
-                      {approve ? `Opravdu schválit uživatele ${name}? Získá roli správce.` : `Opravdu zamítnout žádost uživatele ${name}?`}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" disabled={busy} onClick={() => setConfirming(null)} className="button button-outline">
-                        Zpět
-                      </button>
-                      <button
-                        type="button"
-                        autoFocus
-                        disabled={busy}
-                        onClick={() => void decide(item.id, name, confirmingHere)}
-                        className={approve ? "button button-dark gap-2 disabled:cursor-wait disabled:opacity-70" : "button gap-2 bg-red-700 text-white hover:bg-red-800 disabled:cursor-wait disabled:opacity-70"}
-                      >
-                        {busy && <CircleNotch size={16} className="animate-spin" aria-hidden="true" />}
-                        {busy ? (approve ? "Schvaluji…" : "Zamítám…") : approve ? "Ano, schválit" : "Ano, zamítnout"}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {item.status === "PENDING" && !confirmingHere && (
+                {item.status === "PENDING" && (
                   <div className="mt-4 flex flex-wrap gap-2">
                     <button
                       type="button"
                       aria-label={`Schválit žádost: ${name}`}
-                      onClick={() => {
-                        setConfirming({ id: item.id, decision: "approve" });
-                        setRowError(null);
-                      }}
+                      onClick={() => openConfirm(item, name, "approve")}
                       className="button button-dark gap-2"
                     >
                       <Check size={16} aria-hidden="true" /> Schválit
@@ -245,10 +213,7 @@ export function ManagerRequests() {
                     <button
                       type="button"
                       aria-label={`Zamítnout žádost: ${name}`}
-                      onClick={() => {
-                        setConfirming({ id: item.id, decision: "reject" });
-                        setRowError(null);
-                      }}
+                      onClick={() => openConfirm(item, name, "reject")}
                       className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-red-200 px-4 text-sm font-semibold text-red-700 transition-colors hover:border-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
                     >
                       <X size={16} aria-hidden="true" /> Zamítnout
@@ -260,6 +225,101 @@ export function ManagerRequests() {
           })}
         </ul>
       )}
+
+      {confirming && (
+        <DecisionDialog
+          key={`${confirming.item.id}-${confirming.decision}`}
+          item={confirming.item}
+          name={confirming.name}
+          decision={confirming.decision}
+          onDecided={handleDecided}
+          onGone={handleGone}
+          onClose={() => setConfirming(null)}
+        />
+      )}
     </main>
+  );
+}
+
+function DecisionDialog({
+  item,
+  name,
+  decision,
+  onDecided,
+  onGone,
+  onClose,
+}: {
+  item: ManagerRequest;
+  name: string;
+  decision: ManagerRequestDecision;
+  onDecided: (id: string, name: string, decision: ManagerRequestDecision) => void;
+  onGone: (id: string, message: string) => void;
+  onClose: () => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const approve = decision === "approve";
+  const titleId = `manager-request-${decision}-title-${item.id}`;
+
+  async function submit(close: () => void) {
+    setPending(true);
+    setError(null);
+    try {
+      await decideManagerRequest(item.id, decision);
+      close();
+      onDecided(item.id, name, decision);
+    } catch (caught) {
+      if (caught instanceof ApiError && (caught.status === 404 || caught.status === 409)) {
+        close();
+        onGone(item.id, caught.message);
+        return;
+      }
+      setError(caught instanceof ApiError ? caught.message : "Žádost se nepodařilo vyřídit. Zkuste to znovu.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <ModalShell titleId={titleId} pending={pending} onClose={onClose}>
+      {(close) => (
+        <div className="p-6 sm:p-7">
+          <span className={`flex size-11 items-center justify-center rounded-xl ${approve ? "bg-surface text-foreground" : "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300"}`}>
+            {approve ? <Check size={22} aria-hidden="true" /> : <X size={22} aria-hidden="true" />}
+          </span>
+          <h2 id={titleId} className="mt-4 font-display text-xl font-semibold">
+            {approve ? "Schválit žádost o roli správce?" : "Zamítnout žádost o roli správce?"}
+          </h2>
+          <ul className="mt-3 grid gap-1 text-sm leading-relaxed text-muted">
+            <li className="font-semibold break-words text-foreground">{name}</li>
+            {item.user?.email && item.user.email !== name && <li className="break-all">{item.user.email}</li>}
+          </ul>
+          <p className="mt-4 text-sm text-muted">
+            {approve
+              ? "Uživatel získá roli správce a bude moct zakládat a spravovat sportoviště. Novou roli uvidí po dalším přihlášení."
+              : "Uživatel roli správce nezíská. O roli může požádat znovu."}
+          </p>
+
+          {error && (
+            <p role="alert" className="mt-5 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
+              <WarningCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{error}
+            </p>
+          )}
+
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" disabled={pending} onClick={close} className="button button-outline">Zpět</button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => void submit(close)}
+              className={approve ? "button button-dark gap-2 disabled:cursor-wait disabled:opacity-70" : "button gap-2 bg-red-700 text-white hover:bg-red-800 disabled:cursor-wait disabled:opacity-70"}
+            >
+              {pending && <CircleNotch size={17} className="animate-spin" aria-hidden="true" />}
+              {pending ? (approve ? "Schvaluji…" : "Zamítám…") : approve ? "Schválit" : "Zamítnout"}
+            </button>
+          </div>
+        </div>
+      )}
+    </ModalShell>
   );
 }

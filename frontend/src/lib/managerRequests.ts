@@ -17,7 +17,6 @@ export type ManagerRequest = {
   decidedById: string | null;
   createdAt: string;
   decidedAt: string | null;
-  // Only the list returns the applicant; approve and reject do not.
   user?: { id: string; email: string; name: string };
   uuAppErrorMap?: UuAppErrorMap;
 };
