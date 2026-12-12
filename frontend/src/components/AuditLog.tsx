@@ -35,6 +35,7 @@ const actionLabels: Record<string, string> = {
   "court/delete": "Odebrání kurtu",
   "priceRule/create": "Nastavení ceníku",
   "managerRequest/approve": "Schválení žádosti správce",
+  "review/create": "Ohodnocení sportoviště",
 };
 
 const entityLabels: Record<string, string> = {
@@ -43,6 +44,7 @@ const entityLabels: Record<string, string> = {
   Court: "Kurt",
   PriceRule: "Ceník",
   ManagerRequest: "Žádost správce",
+  Review: "Hodnocení",
 };
 
 const toneByVerb: { match: RegExp; className: string }[] = [
