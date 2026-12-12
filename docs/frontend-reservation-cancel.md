@@ -16,13 +16,13 @@ Backend `reservation/cancel` je v `main` hotový. Frontend je implementovaný na
 - Uživatel je přihlášený a má roli `PLAYER`.
 - Rezervace patří přihlášenému hráči; cizí rezervaci zrušit nelze.
 - Zrušit lze pouze rezervaci ve stavu `ACTIVE`.
-- Rezervaci lze zrušit nejpozději **24 hodin před jejím začátkem** (`startAt`). Po tomto čase akce není nabízena a backend ji odmítne.
+- Rezervaci lze zrušit nejpozději **24 hodin před jejím začátkem** (`startAt`). Po tomto čase je tlačítko neaktivní a backend zrušení odmítne.
 
 ## 3. Navrhovaný uživatelský scénář
 
 1. Hráč otevře **Moje rezervace** (odkaz v menu účtu a v mobilní navigaci, `/reservations`) a zůstane na záložce „Nadcházející“.
-2. U aktivní rezervace, která začíná za více než 24 hodin, vidí tlačítko **„Zrušit rezervaci“**.
-3. U rezervace, která začíná za méně než 24 hodin, se tlačítko nezobrazí a místo něj hráč vidí vysvětlení „Zrušit lze nejpozději 24 h před začátkem.“
+2. U aktivní rezervace, která začíná za více než 24 hodin, vidí aktivní tlačítko **„Zrušit rezervaci“** a vedle něj termín, do kdy lze zrušit („Zrušit můžete do po 14. 12. 18:00.“).
+3. U rezervace, která začíná za méně než 24 hodin, zůstane tlačítko viditelné, ale neaktivní (šedé), a hráč vidí vysvětlení „Zrušit lze nejpozději 24 h před začátkem.“
 4. Po kliknutí se zobrazí potvrzovací dialog „Zrušit rezervaci?“ s údaji o rezervaci (sportoviště, kurt, datum, čas, cena) a tlačítky **„Zrušit rezervaci“** a **„Ponechat“**.
 5. Po potvrzení frontend odešle `POST /api/reservation/cancel` s `id` rezervace a během čekání zabrání opakovanému odeslání.
 6. Při úspěšné odpovědi se dialog zavře, karta rezervace zůstane v seznamu se štítkem **„Zrušeno“** a zobrazí se zpráva „Rezervace byla zrušena.“
@@ -32,8 +32,8 @@ Backend `reservation/cancel` je v `main` hotový. Frontend je implementovaný na
 
 | Prvek | Úloha | Základní stavy |
 | --- | --- | --- |
-| Tlačítko „Zrušit rezervaci“ | Spuštění zrušení u rezervace v seznamu | zobrazené (aktivní, začíná za více než 24 h) / skryté (do 24 h, již zrušená nebo proběhlá) |
-| Vysvětlení omezení | Informace, proč nelze zrušit | zobrazeno jen u rezervací do 24 h |
+| Tlačítko „Zrušit rezervaci“ | Spuštění zrušení u rezervace v seznamu | aktivní (začíná za více než 24 h) / neaktivní (do 24 h) / skryté (již zrušená, probíhající nebo proběhlá) |
+| Text u tlačítka | Kdy lze rezervaci zrušit | „Zrušit můžete do …“ (víc než 24 h před začátkem) / „Zrušit lze nejpozději 24 h před začátkem.“ (do 24 h) |
 | Potvrzovací dialog | Potvrzení nevratné akce | otevřený / zavřený / odesílání |
 | Štítek stavu rezervace | Zobrazení stavu v seznamu | Nadcházející / Probíhá / Odehráno / Zrušeno |
 | Zpráva o výsledku | Úspěch: „Rezervace byla zrušena.“ na kartě; chyba: hlášení v dialogu | úspěch / chyba |
@@ -83,7 +83,7 @@ Během odesílání je potvrzovací tlačítko deaktivované (text „Rušíme�
 ## 8. Akceptační kritéria
 
 - [ ] U aktivní rezervace se začátkem za více než 24 hodin je dostupná akce „Zrušit rezervaci“.
-- [ ] U rezervace do 24 hodin před začátkem se akce nenabízí a hráč vidí důvod.
+- [ ] U rezervace do 24 hodin před začátkem je tlačítko neaktivní a hráč vidí důvod.
 - [ ] Zrušená rezervace nenabízí akci zrušení.
 - [ ] Před zrušením se zobrazí potvrzovací dialog s údaji o rezervaci.
 - [ ] Po potvrzení se odešle `POST /api/reservation/cancel` s odpovídajícím `id`.
@@ -110,4 +110,4 @@ Během odesílání je potvrzovací tlačítko deaktivované (text „Rušíme�
 - [`frontend/README.md`](../frontend/README.md) – Next.js, autentizace a konfigurace API, sekce „Moje rezervace“.
 - `frontend/src/components/MyReservations.tsx`, `frontend/src/components/CancelReservationButton.tsx`, `frontend/src/lib/reservations.ts` – implementace stránky, dialogu a volání API.
 
-**Poznámka:** Dokument byl 29. 11. 2026 porovnán s implementací v `main` (PR „Moje rezervace“, 26. 11. 2026). Případné další změny UX je vhodné ověřit s implementátorem.
+**Poznámka:** Dokument byl 29. 11. 2026 porovnán s implementací v `main` (PR „Moje rezervace“, 26. 11. 2026). Od PR #65 (2. 12. 2026) je tlačítko u každé nadcházející aktivní rezervace vždy vidět: před termínem aktivní s textem „Zrušit můžete do …“, do 24 h před začátkem neaktivní s vysvětlením; body výše jsou podle toho upravené.

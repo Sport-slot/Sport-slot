@@ -28,7 +28,7 @@ Role: `PLAYER`. Použitá rezervace: Beach Park Poruba, Beach 1, 8. 12. 2026 19:
 | 5 | Znovu otevřít dialog a potvrdit zrušení | „Rezervace byla zrušena.“, štítek „Zrušeno“, tlačítko zmizí | Zobrazeno „Rezervace byla zrušena.“, štítek „Zrušeno“, tlačítko zmizelo | OK |
 | 6 | Obnovit stránku | Rezervace zůstává se stavem Zrušeno | Stav Zrušeno zůstal zachován | OK |
 | 7 | Otevřít volné termíny kurtu | Zrušený termín je znovu volný | Termín byl volný; po nové rezervaci se zobrazil jako obsazený (ověřeno i z nové stránky) | OK |
-| 8 | Rezervace s začátkem za méně než 24 h | Zrušení není možné, hráč vidí důvod | Zobrazen text „Zrušit lze nejpozději 24 h před začátkem.“, tlačítko je viditelné, ale neaktivní (šedé) | OK (viz zjištění 1) |
+| 8 | Rezervace se začátkem za méně než 24 h | Zrušení není možné, hráč vidí důvod | Zobrazen text „Zrušit lze nejpozději 24 h před začátkem.“, tlačítko je viditelné, ale neaktivní (šedé) | OK (viz zjištění 1) |
 | 9 | Audit log (administrátor) | Je zde záznam `reservation/cancel` | Záznam `reservation/cancel` ze 6. 12. 2026 18:49:57 je přítomen; detail obsahuje `startAt`, `endAt`, `courtId`, `venueId` | OK |
 
 Zrušené rezervace zůstávají v seznamu Nadcházející se štítkem „Zrušeno“ a nenabízejí další zrušení.
@@ -51,6 +51,6 @@ Role: `ADMIN`, stránka `/admin/auditLog`.
 | 10 | Rozbalit „Detail“ | Zobrazí podrobnosti záznamu | Zobrazeny pole záznamu (např. `startAt`, `endAt`, `courtId`, `venueId`) | OK |
 | 11 | Filtr „Objekt“ | Zúží záznamy podle typu objektu | Filtr „Rezervace“ i „Kurt“ zúžil výpis | OK |
 
-4. Závěr
+## 4. Závěr
 
 Obě funkce fungují podle očekávání napříč frontendem, gateway, službami a databází. Zrušení rezervace se správně promítá do seznamu rezervací, dostupnosti termínů i audit logu.
