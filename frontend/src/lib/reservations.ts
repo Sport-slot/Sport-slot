@@ -194,7 +194,7 @@ export function withOwnHoursFree(availability: CourtAvailability, reservation: R
 }
 
 export function reservationStatus(
-  reservation: Reservation,
+  reservation: Pick<Reservation, "status" | "startAt" | "endAt">,
   now: Date,
 ): { label: string; className: string } {
   if (reservation.status === "CANCELLED") {
