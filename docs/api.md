@@ -414,3 +414,21 @@ Zajišťuje `audit-service`. Záznamy o důležitých akcích zapisují přímo 
 * **dtoIn (query):** `action?` (max. 100 znaků, např. `reservation/create`), `entityType?` (max. 50 znaků, např. `Reservation`), `pageIndex?` (od 0), `pageSize?` (1–100, výchozí 20). Filtry fungují samostatně i společně.
 * **dtoOut:** `itemList: [{ id, userId, action, entityType, entityId, details, createdAt }]` seřazené od nejnovějšího, `pageInfo: { pageIndex, pageSize, total }`. `userId` a `details` mohou být `null`.
 * **Chyby:** `audit/list/invalidDtoIn` (400), `audit/list/notAuthenticated` (401), `audit/list/notAuthorized` (403), varování `audit/list/unsupportedKeys`.
+
+## 9. Hodnocení (Review)
+
+Endpointy zajišťuje `review-service`.
+
+### `POST review/create`
+* **Popis:** Hráč ohodnotí sportoviště po proběhlé rezervaci (US 8).
+* **Práva:** Přihlášený hráč (role `PLAYER`), jen u vlastní rezervace.
+* **dtoIn (JSON):** `reservationId` (UUID rezervace), `rating` (celé číslo 1–5), `comment?` (text, nejvýše 2000 znaků po oříznutí mezer na krajích; `null` nebo prázdný text znamená bez komentáře).
+* **dtoOut:** `id, reservationId, venueId, playerId, rating, comment, createdAt`. `comment` je `null`, když ho hráč nevyplnil.
+* **Pravidla:**
+  * Hodnotit lze jen vlastní rezervaci ve stavu `ACTIVE`, jejíž `endAt` už uplynul. Budoucí ani zrušená rezervace hodnotit nejde (stav „odehraná“ samostatně neexistuje, viz `reservation/listMy`).
+  * Jedna rezervace má nejvýše jedno hodnocení. Hlídá to unikátní index v databázi, takže ze dvou současných požadavků na stejnou rezervaci projde jen jeden.
+  * Sportoviště (`venueId`) a hráče (`playerId`) určí služba z rezervace a z přihlášení, klient je neposílá.
+  * `comment` se před uložením ořízne o mezery na krajích.
+  * Hodnocení a záznam do audit logu (`review/create`, typ objektu `Review`, v `details` `reservationId`, `venueId` a `rating`) se uloží v jednom zápisu.
+  * Hodnocení se po vytvoření nemění ani nemaže.
+* **Chyby:** `review/create/invalidDtoIn` (400), `review/create/reservationNotFinished` (400, `paramMap`: `endAt`), `review/create/notAuthenticated` (401), `review/create/notAuthorized` (403, chybí role `PLAYER` nebo cizí rezervace), `review/create/reservationDoesNotExist` (404, `paramMap`: `reservationId`), `review/create/reservationNotActive` (409, zrušená rezervace, `paramMap`: `status`), `review/create/reviewAlreadyExists` (409, rezervace už je ohodnocená, `paramMap`: `reservationId`), varování `review/create/unsupportedKeys`.
