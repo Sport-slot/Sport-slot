@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   ArrowsOutSimple,
+  CalendarCheck,
   Check,
   CurrencyCircleDollar,
   House,
@@ -355,7 +356,12 @@ function VenueContent({ venue, backHref, onChange, onCourtsChange, }: {
                   : "Správce zatím nepřidal žádné kurty ani hřiště."}
               </p>
             </div>
-            {venue.isOwner && <Link href={`/venues/${venue.id}/courts/new`} className="button button-outline min-h-11 gap-2 px-5 py-2"><Plus size={16} aria-hidden="true" /> Přidat kurt</Link>}
+            {venue.isOwner && (
+              <div className="flex flex-wrap gap-2">
+                {venue.courts.length > 0 && <Link href={`/venues/${venue.id}/reservations`} className="button button-outline min-h-11 gap-2 px-5 py-2"><CalendarCheck size={16} aria-hidden="true" /> Rezervace</Link>}
+                <Link href={`/venues/${venue.id}/courts/new`} className="button button-outline min-h-11 gap-2 px-5 py-2"><Plus size={16} aria-hidden="true" /> Přidat kurt</Link>
+              </div>
+            )}
           </div>
 
           {sports.length > 1 && (
