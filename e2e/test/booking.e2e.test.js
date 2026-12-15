@@ -163,6 +163,28 @@ describe('booking flow through gateway, services and Postgres', { skip: !databas
 		assert.deepEqual(actions.map(({ action }) => action).sort(), ['reservation/cancel', 'reservation/create'])
 	})
 
+	it('lets a player review a finished reservation exactly once', async () => {
+		const review = (token, id) => stack.call('POST', '/review/create', { token, body: { reservationId: id, rating: 5, comment: 'Skvělý povrch.' } })
+		const reservationData = { courtId, venueId, playerId: player.user.id, playerName: 'E2E Hráč', totalPrice: 400 }
+		const finished = await stack.db.reservation.create({
+			data: { ...reservationData, startAt: new Date(Date.now() - 2 * 3600_000), endAt: new Date(Date.now() - 3600_000) },
+		})
+
+		assert.equal((await review(undefined, finished.id)).status, 401)
+		assert.equal((await review(otherPlayer.token, finished.id)).status, 403)
+		assert.equal((await review(player.token, reservationId)).status, 409)
+
+		const attempts = await Promise.all([review(player.token, finished.id), review(player.token, finished.id)])
+		assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 409])
+		const created = attempts.find(({ status }) => status === 200).body
+		const refused = attempts.find(({ status }) => status === 409).body
+		assert.equal(created.venueId, venueId)
+		assert.ok(refused.uuAppErrorMap['review/create/reviewAlreadyExists'])
+
+		const audit = await stack.db.auditLog.findMany({ where: { entityId: created.id }, select: { action: true } })
+		assert.deepEqual(audit, [{ action: 'review/create' }])
+	})
+
 	it('hides a deactivated venue from booking', async () => {
 		const deactivate = await stack.call('POST', '/venue/setActive', { token: manager.token, body: { id: venueId, active: false } })
 		assert.equal(deactivate.status, 200)

@@ -6,6 +6,7 @@ import { createUserDao } from '../../services/auth-service/src/userDao.js'
 import { createApp as createVenueApp } from '../../services/venue-service/src/app.js'
 import { createVenueDao } from '../../services/venue-service/src/venueDao.js'
 import { createApp as createReservationApp } from '../../services/reservation-service/src/app.js'
+import { createApp as createReviewApp } from '../../services/review-service/src/app.js'
 
 export const databaseUrl = process.env.E2E_DATABASE_URL
 
@@ -39,9 +40,10 @@ export async function startStack() {
 	)
 	const venue = await listen(createVenueApp({ db, venueDao: createVenueDao(db), gatewaySecret }))
 	const reservation = await listen(createReservationApp({ db, gatewaySecret }))
+	const review = await listen(createReviewApp({ db, gatewaySecret }))
 	const gateway = await listen(
 		createGatewayApp(
-			{ auth: urlOf(auth), venue: urlOf(venue), reservation: urlOf(reservation), review: urlOf(auth), audit: urlOf(auth) },
+			{ auth: urlOf(auth), venue: urlOf(venue), reservation: urlOf(reservation), review: urlOf(review), audit: urlOf(auth) },
 			{ jwtSecret, gatewaySecret },
 		),
 	)
@@ -78,7 +80,7 @@ export async function startStack() {
 	}
 
 	async function stop() {
-		await Promise.all([gateway, auth, venue, reservation].map((server) => new Promise((resolve) => server.close(resolve))))
+		await Promise.all([gateway, auth, venue, reservation, review].map((server) => new Promise((resolve) => server.close(resolve))))
 		await db.$disconnect()
 	}
 
