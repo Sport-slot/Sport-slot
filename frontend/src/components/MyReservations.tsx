@@ -16,8 +16,10 @@ import {
   type Reservation,
   type ReservationPeriod,
 } from "@/lib/reservations";
+import { canReview } from "@/lib/reviews";
 import { CancelReservationButton } from "@/components/CancelReservationButton";
 import { ChangeReservationButton } from "@/components/ChangeReservationButton";
+import { ReviewReservationButton, type ReviewedResult } from "@/components/ReviewReservationButton";
 
 type LoadState =
   | { status: "loading" }
@@ -44,6 +46,9 @@ export function MyReservations() {
   const [changedIds, setChangedIds] = useState<string[]>([]);
   // A fresh object per change, so the card is focused again when the same one is changed twice.
   const [focusChanged, setFocusChanged] = useState<{ id: string } | null>(null);
+  // listMy doesn't say whether a reservation is reviewed, so we only know about reviews from this visit.
+  const [reviewed, setReviewed] = useState<Record<string, ReviewedResult>>({});
+  const [focusReviewedId, setFocusReviewedId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -67,6 +72,10 @@ export function MyReservations() {
   useEffect(() => {
     if (focusChanged) document.getElementById(`reservation-changed-${focusChanged.id}`)?.focus();
   }, [focusChanged]);
+
+  useEffect(() => {
+    if (focusReviewedId) document.getElementById(`reservation-reviewed-${focusReviewedId}`)?.focus();
+  }, [focusReviewedId]);
 
   async function loadMore() {
     if (state.status !== "done" || state.loadingMore) return;
@@ -255,6 +264,33 @@ export function MyReservations() {
                             </button>
                           )}
                         </div>
+                      </div>
+                    )}
+                    {canReview(reservation, now) && (
+                      <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+                        {reviewed[reservation.id] ? (
+                          <p id={`reservation-reviewed-${reservation.id}`} tabIndex={-1} role="status" className="flex items-center gap-2 text-sm text-brand-900 outline-none dark:text-ball">
+                            <CheckCircle size={16} aria-hidden="true" />
+                            {reviewed[reservation.id].rating === null
+                              ? "Tuto rezervaci už jste ohodnotili."
+                              : `Děkujeme za hodnocení (${reviewed[reservation.id].rating} z 5).`}
+                          </p>
+                        ) : (
+                          <>
+                            <p className="text-sm text-muted">Jak se vám hrálo? Ohodnoťte sportoviště.</p>
+                            <ReviewReservationButton
+                              reservation={reservation}
+                              venueLabel={venueLabel}
+                              courtLabel={courtLabel}
+                              dateLabel={dateLabel}
+                              timeLabel={timeLabel}
+                              onReviewed={(result) => {
+                                setReviewed((current) => ({ ...current, [reservation.id]: result }));
+                                setFocusReviewedId(reservation.id);
+                              }}
+                            />
+                          </>
+                        )}
                       </div>
                     )}
                   </article>

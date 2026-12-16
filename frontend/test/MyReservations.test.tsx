@@ -19,6 +19,12 @@ vi.mock("@/lib/reservations", async (importOriginal) => ({
   cancelReservation: reservations.cancelReservation,
   updateReservation: reservations.updateReservation,
 }));
+const reviews = vi.hoisted(() => ({ createReview: vi.fn() }));
+
+vi.mock("@/lib/reviews", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/reviews")>()),
+  createReview: reviews.createReview,
+}));
 vi.mock("@/lib/courts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/courts")>()),
   getCourtAvailability: reservations.getCourtAvailability,
@@ -106,6 +112,25 @@ describe("MyReservations", () => {
     expect(await screen.findByRole("link", { name: "Hala Brno" })).toBeTruthy();
     expect(reservations.listMyReservations).toHaveBeenLastCalledWith({ period: "past", pageIndex: 0 });
     expect(screen.getByText("Odehráno")).toBeTruthy();
+  });
+
+  it("offers a review only for played reservations and confirms it on the card", async () => {
+    reviews.createReview.mockResolvedValue({ id: "rv1", reservationId: "r9", venueId: "v1", playerId: "p1", rating: 5, comment: null, createdAt: "" });
+    reservations.listMyReservations.mockResolvedValueOnce(page([
+      reservation({ id: "r9", venueName: "Hala Brno", startInMs: -2 * 24 * hour }),
+      reservation({ id: "r8", venueName: "Stará hala", startInMs: -3 * 24 * hour, status: "CANCELLED" }),
+    ]));
+    const user = userEvent.setup();
+    render(<MyReservations />);
+    await screen.findByRole("link", { name: "Hala Brno" });
+
+    expect(screen.queryByRole("button", { name: /Ohodnotit sportoviště: Stará hala/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Ohodnotit sportoviště: Hala Brno/ }));
+    await user.click(screen.getByRole("radio", { name: "5 z 5" }));
+    await user.click(screen.getByRole("button", { name: "Odeslat hodnocení" }));
+
+    expect(await screen.findByText("Děkujeme za hodnocení (5 z 5).")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Ohodnotit sportoviště/ })).toBeNull();
   });
 
   it("appends the next page", async () => {
