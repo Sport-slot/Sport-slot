@@ -28,8 +28,8 @@ function reservation(id, startAt, status = 'ACTIVE') {
 	}
 }
 
-function fakeDb({ items = [], total = items.length } = {}) {
-	const calls = { count: [], findMany: [], courtFindMany: [] }
+function fakeDb({ items = [], total = items.length, reviews = [] } = {}) {
+	const calls = { count: [], findMany: [], courtFindMany: [], reviewFindMany: [] }
 	return {
 		calls,
 		reservation: {
@@ -46,6 +46,12 @@ function fakeDb({ items = [], total = items.length } = {}) {
 			findMany: async (args) => {
 				calls.courtFindMany.push(args)
 				return [{ id: COURT_ID, name: 'Hřiště 2', venue: { name: 'Sportcentrum' } }]
+			},
+		},
+		review: {
+			findMany: async (args) => {
+				calls.reviewFindMany.push(args)
+				return reviews
 			},
 		},
 	}
@@ -73,6 +79,29 @@ test('GET /reservation/listMy returns only the player\'s reservations with court
 	assert.equal(response.body.itemList[1].cancelledAt, '2026-11-19T10:00:00.000Z')
 	assert.deepEqual(response.body.pageInfo, { pageIndex: 0, pageSize: 20, total: 2 })
 	assert.deepEqual(response.body.uuAppErrorMap, {})
+})
+
+test('GET /reservation/listMy says which reservations the player already reviewed', async () => {
+	const db = fakeDb({
+		items: [reservation('a1', '2026-11-12T14:00:00Z'), reservation('a2', '2026-11-10T14:00:00Z')],
+		reviews: [{ reservationId: 'a1', rating: 4 }],
+	})
+
+	const response = await listMy(db, { period: 'past' })
+
+	assert.equal(response.status, 200)
+	assert.deepEqual(db.calls.reviewFindMany[0].where, { reservationId: { in: ['a1', 'a2'] } })
+	assert.deepEqual(response.body.itemList[0].review, { rating: 4 })
+	assert.equal(response.body.itemList[1].review, null)
+})
+
+test('GET /reservation/listMy skips the review lookup when there are no reservations', async () => {
+	const db = fakeDb()
+
+	const response = await listMy(db)
+
+	assert.equal(response.status, 200)
+	assert.equal(db.calls.reviewFindMany.length, 0)
 })
 
 test('GET /reservation/listMy with period=upcoming filters by end time and sorts ascending', async () => {

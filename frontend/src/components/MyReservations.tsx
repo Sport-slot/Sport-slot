@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowClockwise, ArrowRight, CalendarBlank, CalendarDots, CheckCircle, CircleNotch, Clock, WarningCircle, XCircle } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowRight, CalendarBlank, CalendarDots, CheckCircle, CircleNotch, Clock, Star, WarningCircle, XCircle } from "@phosphor-icons/react";
 import { ApiError } from "@/lib/api";
 import { formatPrice } from "@/lib/priceRules";
 import {
@@ -16,8 +16,10 @@ import {
   type Reservation,
   type ReservationPeriod,
 } from "@/lib/reservations";
+import { canReview } from "@/lib/reviews";
 import { CancelReservationButton } from "@/components/CancelReservationButton";
 import { ChangeReservationButton } from "@/components/ChangeReservationButton";
+import { ReviewReservationButton, type ReviewedResult } from "@/components/ReviewReservationButton";
 
 type LoadState =
   | { status: "loading" }
@@ -44,6 +46,8 @@ export function MyReservations() {
   const [changedIds, setChangedIds] = useState<string[]>([]);
   // A fresh object per change, so the card is focused again when the same one is changed twice.
   const [focusChanged, setFocusChanged] = useState<{ id: string } | null>(null);
+  const [reviewed, setReviewed] = useState<Record<string, ReviewedResult>>({});
+  const [focusReviewedId, setFocusReviewedId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -67,6 +71,10 @@ export function MyReservations() {
   useEffect(() => {
     if (focusChanged) document.getElementById(`reservation-changed-${focusChanged.id}`)?.focus();
   }, [focusChanged]);
+
+  useEffect(() => {
+    if (focusReviewedId) document.getElementById(`reservation-reviewed-${focusReviewedId}`)?.focus();
+  }, [focusReviewedId]);
 
   async function loadMore() {
     if (state.status !== "done" || state.loadingMore) return;
@@ -257,6 +265,43 @@ export function MyReservations() {
                         </div>
                       </div>
                     )}
+                    {canReview(reservation, now) && (
+                      <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+                        {reservation.review && !reviewed[reservation.id] ? (
+                          <p className="flex items-center gap-2 text-sm text-muted">
+                            Vaše hodnocení
+                            <StarRating rating={reservation.review.rating} />
+                          </p>
+                        ) : reviewed[reservation.id] ? (
+                          <p id={`reservation-reviewed-${reservation.id}`} tabIndex={-1} role="status" className="flex flex-wrap items-center gap-2 text-sm text-brand-900 outline-none dark:text-ball">
+                            <CheckCircle size={16} aria-hidden="true" />
+                            {reviewed[reservation.id].rating === null ? (
+                              "Tuto rezervaci už jste ohodnotili."
+                            ) : (
+                              <>
+                                Děkujeme za hodnocení
+                                <StarRating rating={reviewed[reservation.id].rating ?? 0} />
+                              </>
+                            )}
+                          </p>
+                        ) : (
+                          <>
+                            <p className="text-sm text-muted">Jak se vám hrálo? Ohodnoťte sportoviště.</p>
+                            <ReviewReservationButton
+                              reservation={reservation}
+                              venueLabel={venueLabel}
+                              courtLabel={courtLabel}
+                              dateLabel={dateLabel}
+                              timeLabel={timeLabel}
+                              onReviewed={(result) => {
+                                setReviewed((current) => ({ ...current, [reservation.id]: result }));
+                                setFocusReviewedId(reservation.id);
+                              }}
+                            />
+                          </>
+                        )}
+                      </div>
+                    )}
                   </article>
                 </li>
               );
@@ -278,5 +323,15 @@ export function MyReservations() {
         </>
       )}
     </main>
+  );
+}
+
+function StarRating({ rating }: { rating: number }) {
+  return (
+    <span role="img" aria-label={`${rating} z 5 hvězdiček`} className="inline-flex text-amber-500">
+      {[1, 2, 3, 4, 5].map((value) => (
+        <Star key={value} size={16} weight={value <= rating ? "fill" : "regular"} aria-hidden="true" />
+      ))}
+    </span>
   );
 }
