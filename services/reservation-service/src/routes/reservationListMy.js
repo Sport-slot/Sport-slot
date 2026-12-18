@@ -29,7 +29,7 @@ function parsePageNumber(value, defaultValue, minimum, maximum = Number.MAX_SAFE
 	return number
 }
 
-function toDtoOut(reservation, court) {
+function toDtoOut(reservation, court, review) {
 	return {
 		id: reservation.id,
 		courtId: reservation.courtId,
@@ -44,6 +44,7 @@ function toDtoOut(reservation, court) {
 		status: reservation.status,
 		createdAt: reservation.createdAt.toISOString(),
 		cancelledAt: reservation.cancelledAt ? reservation.cancelledAt.toISOString() : null,
+		review: review ? { rating: review.rating } : null,
 	}
 }
 
@@ -99,16 +100,28 @@ export function createReservationListMyRouter({ db, gatewaySecret = process.env.
 		])
 
 		const courtIds = [...new Set(reservations.map((reservation) => reservation.courtId))]
-		const courts = courtIds.length
-			? await db.court.findMany({
-					where: { id: { in: courtIds } },
-					select: { id: true, name: true, venue: { select: { name: true } } },
-				})
-			: []
+		const reservationIds = reservations.map((reservation) => reservation.id)
+		const [courts, reviews] = await Promise.all([
+			courtIds.length
+				? db.court.findMany({
+						where: { id: { in: courtIds } },
+						select: { id: true, name: true, venue: { select: { name: true } } },
+					})
+				: [],
+			reservationIds.length
+				? db.review.findMany({
+						where: { reservationId: { in: reservationIds } },
+						select: { reservationId: true, rating: true },
+					})
+				: [],
+		])
 		const courtById = new Map(courts.map((court) => [court.id, court]))
+		const reviewByReservationId = new Map(reviews.map((review) => [review.reservationId, review]))
 
 		res.json({
-			itemList: reservations.map((reservation) => toDtoOut(reservation, courtById.get(reservation.courtId))),
+			itemList: reservations.map((reservation) =>
+				toDtoOut(reservation, courtById.get(reservation.courtId), reviewByReservationId.get(reservation.id)),
+			),
 			pageInfo: { pageIndex, pageSize, total },
 			uuAppErrorMap: unsupportedKeys(req, req.query, ALLOWED_KEYS),
 		})

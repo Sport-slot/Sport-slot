@@ -864,6 +864,12 @@ paths:
                         status: { type: string, enum: [ACTIVE, CANCELLED] }
                         createdAt: { type: string, format: date-time }
                         cancelledAt: { type: string, format: date-time, nullable: true }
+                        review:
+                          type: object
+                          nullable: true
+                          description: Hodnocení, které hráč k rezervaci odeslal, jinak null.
+                          properties:
+                            rating: { type: integer, minimum: 1, maximum: 5 }
                   pageInfo:
                     type: object
                     properties:
