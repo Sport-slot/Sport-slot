@@ -20,7 +20,6 @@ export type ReviewCreateDtoIn = {
   comment?: string;
 };
 
-// Same rule as review/create: there is no "played" status, a played reservation is an active one that has ended.
 export function canReview(reservation: Pick<Reservation, "status" | "endAt">, now: Date): boolean {
   return reservation.status === "ACTIVE" && now.getTime() >= new Date(reservation.endAt).getTime();
 }

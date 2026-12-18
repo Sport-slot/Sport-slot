@@ -9,8 +9,8 @@ import { ModalShell } from "@/components/ModalShell";
 import { FieldError, inputClass, labelClass } from "@/components/form/fields";
 
 const ratings = [1, 2, 3, 4, 5] as const;
+const ratingLabels = ["Špatné", "Nic moc", "Ucházející", "Dobré", "Výborné"];
 
-// rating is null when the backend says the reservation was already reviewed (we don't know with what).
 export type ReviewedResult = { rating: number | null };
 
 export function ReviewReservationButton({
@@ -31,7 +31,6 @@ export function ReviewReservationButton({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
-  // After a review the page focuses its result line; don't pull focus back to the (gone) trigger.
   const reviewedRef = useRef(false);
 
   return (
@@ -99,6 +98,7 @@ function ReviewForm({
   close: () => void;
 }) {
   const [rating, setRating] = useState<number | null>(null);
+  const [hovered, setHovered] = useState<number | null>(null);
   const [comment, setComment] = useState("");
   const [ratingError, setRatingError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +107,7 @@ function ReviewForm({
 
   const id = reservation.id;
   const trimmed = comment.trim();
+  const shown = hovered ?? rating;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -127,7 +128,6 @@ function ReviewForm({
         onReviewed({ rating: null });
         close();
       } else if (caught instanceof ApiError && (caught.status === 403 || caught.status === 404 || caught.status === 409 || caught.code.endsWith("reservationNotFinished"))) {
-        // Nothing the player changes in the form can fix these, so stop offering the submit button.
         setError(caught.message);
         setBlocked(true);
       } else if (caught instanceof ApiError && caught.status < 500) {
@@ -153,29 +153,35 @@ function ReviewForm({
 
       <fieldset className="mt-6" aria-describedby={ratingError ? `review-rating-error-${id}` : undefined}>
         <legend className={labelClass}>Jak se vám hrálo?</legend>
-        <div className="mt-2 flex gap-1">
-          {ratings.map((value) => (
-            <label
-              key={value}
-              className="flex size-11 cursor-pointer items-center justify-center rounded-xl text-amber-500 transition-colors hover:bg-surface has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-brand-500/40"
-            >
-              <input
-                ref={value === 1 ? firstStarRef : undefined}
-                type="radio"
-                name={`review-rating-${id}`}
-                value={value}
-                checked={rating === value}
-                disabled={pending}
-                aria-label={`${value} z 5`}
-                onChange={() => {
-                  setRating(value);
-                  setRatingError(null);
-                }}
-                className="sr-only"
-              />
-              <Star size={30} weight={rating !== null && value <= rating ? "fill" : "regular"} aria-hidden="true" />
-            </label>
-          ))}
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="-ml-1.5 flex" onMouseLeave={() => setHovered(null)}>
+            {ratings.map((value) => (
+              <label
+                key={value}
+                onMouseEnter={() => !pending && setHovered(value)}
+                className="flex size-11 cursor-pointer items-center justify-center rounded-xl text-amber-500 transition-transform duration-150 hover:scale-110 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-brand-500/40"
+              >
+                <input
+                  ref={value === 1 ? firstStarRef : undefined}
+                  type="radio"
+                  name={`review-rating-${id}`}
+                  value={value}
+                  checked={rating === value}
+                  disabled={pending}
+                  aria-label={`${value} z 5 – ${ratingLabels[value - 1]}`}
+                  onChange={() => {
+                    setRating(value);
+                    setRatingError(null);
+                  }}
+                  className="sr-only"
+                />
+                <Star size={30} weight={shown !== null && value <= shown ? "fill" : "regular"} aria-hidden="true" />
+              </label>
+            ))}
+          </div>
+          <span aria-hidden="true" className={`text-sm font-medium ${shown === null ? "text-muted" : "text-foreground"}`}>
+            {shown === null ? "Vyberte hodnocení" : ratingLabels[shown - 1]}
+          </span>
         </div>
         <div className="mt-2">
           <FieldError id={`review-rating-error-${id}`}>{ratingError}</FieldError>
@@ -198,7 +204,7 @@ function ReviewForm({
           className={`${inputClass} resize-y`}
         />
         <p id={`review-comment-count-${id}`} className="text-right text-xs text-muted">
-          {trimmed.length} / {maxCommentLength}
+          {comment.length} / {maxCommentLength}
         </p>
       </div>
 

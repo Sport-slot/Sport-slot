@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowClockwise, ArrowRight, CalendarBlank, CalendarDots, CheckCircle, CircleNotch, Clock, WarningCircle, XCircle } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowRight, CalendarBlank, CalendarDots, CheckCircle, CircleNotch, Clock, Star, WarningCircle, XCircle } from "@phosphor-icons/react";
 import { ApiError } from "@/lib/api";
 import { formatPrice } from "@/lib/priceRules";
 import {
@@ -46,7 +46,6 @@ export function MyReservations() {
   const [changedIds, setChangedIds] = useState<string[]>([]);
   // A fresh object per change, so the card is focused again when the same one is changed twice.
   const [focusChanged, setFocusChanged] = useState<{ id: string } | null>(null);
-  // listMy doesn't say whether a reservation is reviewed, so we only know about reviews from this visit.
   const [reviewed, setReviewed] = useState<Record<string, ReviewedResult>>({});
   const [focusReviewedId, setFocusReviewedId] = useState<string | null>(null);
 
@@ -268,12 +267,22 @@ export function MyReservations() {
                     )}
                     {canReview(reservation, now) && (
                       <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-                        {reviewed[reservation.id] ? (
-                          <p id={`reservation-reviewed-${reservation.id}`} tabIndex={-1} role="status" className="flex items-center gap-2 text-sm text-brand-900 outline-none dark:text-ball">
+                        {reservation.review && !reviewed[reservation.id] ? (
+                          <p className="flex items-center gap-2 text-sm text-muted">
+                            Vaše hodnocení
+                            <StarRating rating={reservation.review.rating} />
+                          </p>
+                        ) : reviewed[reservation.id] ? (
+                          <p id={`reservation-reviewed-${reservation.id}`} tabIndex={-1} role="status" className="flex flex-wrap items-center gap-2 text-sm text-brand-900 outline-none dark:text-ball">
                             <CheckCircle size={16} aria-hidden="true" />
-                            {reviewed[reservation.id].rating === null
-                              ? "Tuto rezervaci už jste ohodnotili."
-                              : `Děkujeme za hodnocení (${reviewed[reservation.id].rating} z 5).`}
+                            {reviewed[reservation.id].rating === null ? (
+                              "Tuto rezervaci už jste ohodnotili."
+                            ) : (
+                              <>
+                                Děkujeme za hodnocení
+                                <StarRating rating={reviewed[reservation.id].rating ?? 0} />
+                              </>
+                            )}
                           </p>
                         ) : (
                           <>
@@ -314,5 +323,15 @@ export function MyReservations() {
         </>
       )}
     </main>
+  );
+}
+
+function StarRating({ rating }: { rating: number }) {
+  return (
+    <span role="img" aria-label={`${rating} z 5 hvězdiček`} className="inline-flex text-amber-500">
+      {[1, 2, 3, 4, 5].map((value) => (
+        <Star key={value} size={16} weight={value <= rating ? "fill" : "regular"} aria-hidden="true" />
+      ))}
+    </span>
   );
 }

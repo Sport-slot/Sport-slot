@@ -126,10 +126,23 @@ describe("MyReservations", () => {
 
     expect(screen.queryByRole("button", { name: /Ohodnotit sportoviště: Stará hala/ })).toBeNull();
     await user.click(screen.getByRole("button", { name: /Ohodnotit sportoviště: Hala Brno/ }));
-    await user.click(screen.getByRole("radio", { name: "5 z 5" }));
+    await user.click(screen.getByRole("radio", { name: /^5 z 5/ }));
     await user.click(screen.getByRole("button", { name: "Odeslat hodnocení" }));
 
-    expect(await screen.findByText("Děkujeme za hodnocení (5 z 5).")).toBeTruthy();
+    expect(await screen.findByText(/Děkujeme za hodnocení/)).toBeTruthy();
+    expect(screen.getByRole("img", { name: "5 z 5 hvězdiček" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Ohodnotit sportoviště/ })).toBeNull();
+  });
+
+  it("shows the stored rating instead of the review button after a reload", async () => {
+    reservations.listMyReservations.mockResolvedValueOnce(page([
+      { ...reservation({ id: "r9", venueName: "Hala Brno", startInMs: -2 * 24 * hour }), review: { rating: 4 } },
+    ]));
+    render(<MyReservations />);
+    await screen.findByRole("link", { name: "Hala Brno" });
+
+    expect(screen.getByText(/Vaše hodnocení/)).toBeTruthy();
+    expect(screen.getByRole("img", { name: "4 z 5 hvězdiček" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Ohodnotit sportoviště/ })).toBeNull();
   });
 

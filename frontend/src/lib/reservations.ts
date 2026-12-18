@@ -29,6 +29,7 @@ export type Reservation = {
   status: "ACTIVE" | "CANCELLED";
   createdAt: string;
   cancelledAt: string | null;
+  review?: { rating: number } | null;
 };
 
 export type ReservationPage = {

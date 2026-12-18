@@ -83,7 +83,7 @@ describe("ReviewReservationButton", () => {
     api.createReview.mockResolvedValue({ id: "rv1", reservationId: "r1", venueId: "v1", playerId: "p1", rating: 4, comment: "Super kurty", createdAt: "" });
     const onReviewed = renderButton();
     const user = await openDialog();
-    await user.click(screen.getByRole("radio", { name: "4 z 5" }));
+    await user.click(screen.getByRole("radio", { name: /^4 z 5/ }));
     await user.type(screen.getByRole("textbox", { name: /Komentář/ }), "  Super kurty  ");
     await user.click(screen.getByRole("button", { name: "Odeslat hodnocení" }));
     expect(api.createReview).toHaveBeenCalledWith({ reservationId: "r1", rating: 4, comment: "Super kurty" });
@@ -95,7 +95,7 @@ describe("ReviewReservationButton", () => {
     api.createReview.mockResolvedValue({ id: "rv1", reservationId: "r1", venueId: "v1", playerId: "p1", rating: 5, comment: null, createdAt: "" });
     renderButton();
     const user = await openDialog();
-    await user.click(screen.getByRole("radio", { name: "5 z 5" }));
+    await user.click(screen.getByRole("radio", { name: /^5 z 5/ }));
     await user.type(screen.getByRole("textbox", { name: /Komentář/ }), "   ");
     await user.click(screen.getByRole("button", { name: "Odeslat hodnocení" }));
     expect(api.createReview).toHaveBeenCalledWith({ reservationId: "r1", rating: 5 });
@@ -105,7 +105,7 @@ describe("ReviewReservationButton", () => {
     api.createReview.mockRejectedValue(new ApiError(409, "review/create/reviewAlreadyExists", "Tuto rezervaci už jste ohodnotil(a)."));
     const onReviewed = renderButton();
     const user = await openDialog();
-    await user.click(screen.getByRole("radio", { name: "3 z 5" }));
+    await user.click(screen.getByRole("radio", { name: /^3 z 5/ }));
     await user.click(screen.getByRole("button", { name: "Odeslat hodnocení" }));
     expect(onReviewed).toHaveBeenCalledWith({ rating: null });
   });
@@ -114,7 +114,7 @@ describe("ReviewReservationButton", () => {
     api.createReview.mockRejectedValue(new ApiError(400, "review/create/reservationNotFinished", "Hodnotit lze až po skončení rezervace."));
     const onReviewed = renderButton();
     const user = await openDialog();
-    await user.click(screen.getByRole("radio", { name: "2 z 5" }));
+    await user.click(screen.getByRole("radio", { name: /^2 z 5/ }));
     await user.click(screen.getByRole("button", { name: "Odeslat hodnocení" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Hodnotit lze až po skončení rezervace.");
     expect(screen.getByRole("button", { name: "Odeslat hodnocení" })).toHaveProperty("disabled", true);
@@ -125,7 +125,7 @@ describe("ReviewReservationButton", () => {
     api.createReview.mockRejectedValue(new TypeError("Failed to fetch"));
     renderButton();
     const user = await openDialog();
-    await user.click(screen.getByRole("radio", { name: "5 z 5" }));
+    await user.click(screen.getByRole("radio", { name: /^5 z 5/ }));
     await user.click(screen.getByRole("button", { name: "Odeslat hodnocení" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Hodnocení se nepodařilo uložit.");
     expect(screen.getByRole("button", { name: "Odeslat hodnocení" })).toHaveProperty("disabled", false);
