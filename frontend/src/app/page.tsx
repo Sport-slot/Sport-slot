@@ -137,7 +137,7 @@ export default function Home() {
                   ))}
                 </ul>
               </Step>
-              <Step number={3} title="Zarezervuj si čas." text="Výběr volného termínu online připravujeme. Brzy na jedno kliknutí." badge="Připravujeme">
+              <Step number={3} title="Zarezervuj si čas." text="Vyber volný termín na detailu sportoviště a rezervuj online.">
                 <div className="grid grid-cols-4 gap-1.5 text-center text-xs font-medium tabular-nums">
                   {["16:00", "17:00", "18:00", "19:00", "20:00", "21:00"].map((time) => (
                     <span key={time} className={`rounded-lg py-2 ${time === "18:00" ? "bg-ball text-brand-900" : time === "17:00" || time === "20:00" ? "bg-surface/70 text-muted line-through" : "border border-line"}`}>{time}</span>
