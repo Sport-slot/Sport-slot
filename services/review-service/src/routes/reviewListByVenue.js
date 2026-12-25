@@ -80,7 +80,7 @@ export function createReviewListByVenueRouter({ db }) {
 			throw new AppError('venueDoesNotExist', 'Sportoviště nenalezeno.', 404, { venueId })
 		}
 
-		const [reviews, total] = await Promise.all([
+		const [reviews, total, aggregate] = await Promise.all([
 			db.review.findMany({
 				where: { venueId },
 				orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
@@ -88,11 +88,14 @@ export function createReviewListByVenueRouter({ db }) {
 				take: pageSize,
 			}),
 			db.review.count({ where: { venueId } }),
+			db.review.aggregate({ where: { venueId }, _avg: { rating: true } }),
 		])
+		const average = aggregate._avg.rating
 
 		res.json({
 			itemList: reviews.map(toDtoOut),
 			pageInfo: { pageIndex, pageSize, total },
+			averageRating: average === null ? null : Math.round(Number(average) * 10) / 10,
 			uuAppErrorMap: unsupportedKeys(req, req.query, ALLOWED_KEYS),
 		})
 	})

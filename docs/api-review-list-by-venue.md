@@ -39,7 +39,7 @@ Existující sportoviště bez hodnocení i stránka za koncem seznamu vracejí 
 
 ## Výstup
 
-HTTP 200. Každé hodnocení obsahuje `id`, `venueId`, `rating`, `comment` a `createdAt`. `rating` je celé číslo 1–5, `comment` je text do 2 000 znaků nebo `null`. Čas je ve formátu ISO 8601. Veřejná odpověď podle tohoto návrhu neobsahuje interní `reservationId` ani `playerId`.
+HTTP 200. Každé hodnocení obsahuje `id`, `venueId`, `rating`, `comment` a `createdAt`. `rating` je celé číslo 1–5, `comment` je text do 2 000 znaků nebo `null`. Čas je ve formátu ISO 8601. Veřejná odpověď podle tohoto návrhu neobsahuje interní `reservationId` ani `playerId`. `averageRating` je průměr ze všech hodnocení sportoviště (ne jen z aktuální stránky) zaokrouhlený na jedno desetinné místo, bez hodnocení `null`.
 
 ```json
 {
@@ -57,6 +57,7 @@ HTTP 200. Každé hodnocení obsahuje `id`, `venueId`, `rating`, `comment` a `cr
     "pageSize": 20,
     "total": 1
   },
+  "averageRating": 5,
   "uuAppErrorMap": {}
 }
 ```
