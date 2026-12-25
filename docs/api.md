@@ -398,7 +398,7 @@ Zajišťuje `auth-service`. Hráč požádá o roli správce a administrátor ž
 
 ### POST /api/managerRequest/reject
 
-**Popis:** Zamítnutí žádosti. Stav se změní na `REJECTED`, role uživatele se nemění.
+**Popis:** Zamítnutí žádosti. Stav se změní na `REJECTED`, role uživatele se nemění a do audit logu se zapíše `managerRequest/reject` (`entityType: ManagerRequest`, `details.targetUserId`). Vše se provede v jedné transakci.
 
 **Práva, dtoIn, dtoOut a chyby:** stejné jako u `approve` (v klíčích chyb je `reject`).
 

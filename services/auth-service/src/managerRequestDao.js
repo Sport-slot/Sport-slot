@@ -1,4 +1,5 @@
 const REQUESTER = { select: { id: true, email: true, name: true } }
+const AUDIT_ACTIONS = { APPROVED: 'managerRequest/approve', REJECTED: 'managerRequest/reject' }
 
 export function createManagerRequestDao(db) {
 	return {
@@ -39,17 +40,17 @@ export function createManagerRequestDao(db) {
 							data: { roles: { push: 'MANAGER' } },
 						})
 					}
-
-					await tx.auditLog.create({
-						data: {
-							userId: adminId,
-							action: 'managerRequest/approve',
-							entityType: 'ManagerRequest',
-							entityId: request.id,
-							details: { targetUserId: request.userId },
-						},
-					})
 				}
+
+				await tx.auditLog.create({
+					data: {
+						userId: adminId,
+						action: AUDIT_ACTIONS[status],
+						entityType: 'ManagerRequest',
+						entityId: request.id,
+						details: { targetUserId: request.userId },
+					},
+				})
 
 				return request
 			}),

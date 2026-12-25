@@ -123,6 +123,11 @@ export function UserMenu({ user, onOpen }: { user: CurrentUser; onOpen?: () => v
               </Link>
             </>
           )}
+          {!isManager && !isAdmin && (
+            <Link href="/managerRequest" onClick={() => setOpen(false)} className={itemClass}>
+              <UserPlus size={18} aria-hidden="true" /> Stát se správcem
+            </Link>
+          )}
           {isAdmin && (
             <>
               <Link href="/admin/managerRequests" onClick={() => setOpen(false)} className={itemClass}>

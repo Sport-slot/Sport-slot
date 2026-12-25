@@ -35,6 +35,7 @@ const actionLabels: Record<string, string> = {
   "court/delete": "Odebrání kurtu",
   "priceRule/create": "Nastavení ceníku",
   "managerRequest/approve": "Schválení žádosti správce",
+  "managerRequest/reject": "Zamítnutí žádosti správce",
   "review/create": "Ohodnocení sportoviště",
 };
 
@@ -50,7 +51,7 @@ const entityLabels: Record<string, string> = {
 const toneByVerb: { match: RegExp; className: string }[] = [
   { match: /\/(create)$/, className: "bg-ball text-brand-900" },
   { match: /\/(update)$/, className: "bg-sky-100 text-sky-900 dark:bg-sky-950/60 dark:text-sky-100" },
-  { match: /\/(delete|cancel)$/, className: "bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-200" },
+  { match: /\/(delete|cancel|reject)$/, className: "bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-200" },
   { match: /\/(approve)$/, className: "bg-violet-100 text-violet-900 dark:bg-violet-950/60 dark:text-violet-100" },
 ];
 

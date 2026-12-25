@@ -2,6 +2,22 @@
 
 Administrátor zde vyřizuje žádosti hráčů o roli správce sportoviště. Může žádost schválit nebo zamítnout a prohlížet dříve vyřízené žádosti. Samotné schválení ani zamítnutí se neprovede bez potvrzení v dialogu.
 
+## Podání žádosti
+
+Hráč podá žádost na stránce `/managerRequest`. Vede na ni odkaz **Stát se správcem** v uživatelském menu, v mobilní navigaci a na úvodní stránce v části pro správce. Nepřihlášenému uživateli stránka nabídne přihlášení a po něm pokračuje na stejném místě.
+
+Formulář `ManagerRequestForm` má jedno nepovinné pole **Zpráva pro administrátora** (nejvýše 1000 znaků, s počítadlem). Helper `createManagerRequest` ho odešle na `POST /api/managerRequest/create`; prázdnou zprávu do požadavku nevkládá.
+
+- **Úspěch** — Místo formuláře se zobrazí **Žádost je odeslaná** s dalším postupem.
+- **`managerRequestAlreadyPending`** — Zobrazí se **Vaše žádost už čeká na vyřízení**.
+- **`alreadyManager`** — Žádost byla mezitím schválena. Stránka vyzve k odhlášení a novému přihlášení, aby se role projevila.
+- **HTTP 401** — Otevře se přihlášení, text zprávy zůstane vyplněný.
+- **Jiná chyba** — Formulář zůstane vyplněný, zobrazí se hlášení a žádost lze odeslat znovu.
+
+Správce místo formuláře uvidí odkaz na založení sportoviště a administrátor odkaz na vyřizování žádostí.
+
+API nemá endpoint, kterým by si hráč zjistil stav své žádosti. Po obnovení stránky se proto znovu zobrazí formulář a čekající žádost se pozná až po odeslání.
+
 ## Přístup ke stránce
 
 V uživatelském menu administrátora je odkaz **Žádosti správců** na `/admin/managerRequests`. Stránka `ManagerRequestsPage` používá `RequireRole` s rolí `ADMIN`.
@@ -31,7 +47,7 @@ Tlačítko **Zpět** zavře dialog bez změny. Potvrzení **Schválit** odešle 
 
 Po úspěchu se dialog zavře, karta se odstraní z čekajících žádostí a zobrazí se oznámení, že uživatel je nově správcem a novou roli uvidí po dalším přihlášení. Schválený záznam lze načíst na záložce **Schválené**.
 
-Přidání role `MANAGER`, změna stavu žádosti a audit schválení probíhají na backendu. Frontend sám nemění oprávnění žadatele ani nepřepisuje jeho přihlašovací token.
+Přidání role `MANAGER`, změna stavu žádosti a zápis schválení i zamítnutí do audit logu probíhají na backendu. Frontend sám nemění oprávnění žadatele ani nepřepisuje jeho přihlašovací token.
 
 ## Zamítnutí žádosti
 
@@ -80,11 +96,14 @@ Tlačítka na kartách mají přístupný název se jménem žadatele. Aktivní 
 
 ## Soubory a ověření
 
+- [Stránka s žádostí](../frontend/src/app/managerRequest/page.tsx)
+- [Formulář žádosti](../frontend/src/components/ManagerRequestForm.tsx)
 - [Stránka administrace](../frontend/src/app/admin/managerRequests/page.tsx)
 - [Seznam a potvrzovací dialogy](../frontend/src/components/ManagerRequests.tsx)
 - [API helpery a ukázková data](../frontend/src/lib/managerRequests.ts)
 - [Společný dialog](../frontend/src/components/ModalShell.tsx)
 - [Kontrola rolí](../frontend/src/components/RequireRole.tsx)
+- [Testy formuláře žádosti](../frontend/test/ManagerRequestForm.test.tsx)
 - [Testy komponenty](../frontend/test/ManagerRequests.test.tsx)
 - [Testy API helperů](../frontend/test/managerRequests.test.ts)
 

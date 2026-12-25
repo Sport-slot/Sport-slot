@@ -136,6 +136,11 @@ export function SiteHeader() {
               </Link>
             </>
           )}
+          {user && !user.roles.includes("MANAGER") && !user.roles.includes("ADMIN") && (
+            <Link href="/managerRequest" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold hover:bg-surface">
+              <UserPlus size={18} aria-hidden="true" /> Stát se správcem
+            </Link>
+          )}
           {user?.roles.includes("ADMIN") && (
             <>
               <Link href="/admin/managerRequests" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold hover:bg-surface">
