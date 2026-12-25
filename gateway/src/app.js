@@ -62,9 +62,19 @@ export function createApp(
   } = {},
 ) {
   const app = express();
+  app.disable("x-powered-by");
 
   const authenticate = jwtSecret ? createAuthMiddleware(jwtSecret) : null;
   const allowedOrigins = allowedOriginsFrom(frontendOrigin);
+
+  app.use((_req, res, next) => {
+    res.set({
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
+    });
+    next();
+  });
 
   // CORS for the frontend
   app.use((req, res, next) => {
@@ -173,6 +183,25 @@ export function createApp(
         changeOrigin: true,
 
         on: {
+          proxyRes(proxyRes) {
+            delete proxyRes.headers["x-powered-by"];
+          },
+          error(error, req, res) {
+            console.error(`${service} service: ${error.code ?? error.message}`);
+            if (typeof res.status !== "function" || res.headersSent) {
+              res.destroy();
+              return;
+            }
+            errorHandler(
+              new AppError(
+                "serviceUnavailable",
+                "Služba je dočasně nedostupná. Zkuste to za chvíli znovu.",
+                503,
+              ),
+              req,
+              res,
+            );
+          },
           proxyReq(proxyReq, req) {
             // Remove any untrusted identity headers
             proxyReq.removeHeader("x-user-id");
