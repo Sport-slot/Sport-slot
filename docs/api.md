@@ -159,13 +159,13 @@ Hodnocení (průměr recenzí) zatím venue/list ani venue/get nevrací. Recenze
 * **Práva:** Správce (role `PLAYER` + `MANAGER`), který je vlastníkem sportoviště kurtu.
 * **dtoIn (JSON):** `id` (UUID).
 * **dtoOut:** `id, deleted` (vždy `true`).
-* **Pravidla:** Smazání kurtu, jeho pravidel ceníku a záznam do audit logu (`court/delete`) se provede v jedné transakci.
-* **Chyby:** `court/delete/invalidDtoIn` (400, i když `id` není platné UUID nebo tělo není JSON objekt), `notAuthenticated` (401), `notAuthorized` (403 – chybí role nebo cizí sportoviště), `court/delete/courtDoesNotExist` (404), varování `court/delete/unsupportedKeys`.
+* **Pravidla:** Smazání kurtu, jeho pravidel ceníku a záznam do audit logu (`court/delete`) se provede v jedné transakci. Kurt s aktivní rezervací, která ještě neskončila, smazat nejde.
+* **Chyby:** `court/delete/invalidDtoIn` (400, i když `id` není platné UUID nebo tělo není JSON objekt), `notAuthenticated` (401), `notAuthorized` (403 – chybí role nebo cizí sportoviště), `court/delete/courtDoesNotExist` (404), `court/delete/courtHasReservations` (409, `paramMap.upcomingReservations` je jejich počet), varování `court/delete/unsupportedKeys`.
 
 ### `GET court/list`
 * **Popis:** Získání seznamu všech kurtů daného sportoviště (US 5).
 * **Práva:** Návštěvník i Hráč.
-* **dtoIn (query):** `venueId` (UUID, povinné), `pageIndex?` (od 0), `pageSize?` (výchozí 20).
+* **dtoIn (query):** `venueId` (UUID, povinné), `pageIndex?` (od 0), `pageSize?` (1–100, výchozí 20).
 * **dtoOut:** `itemList: [{ id, venueId, name, sport, surface, indoor }]` seřazené podle názvu, `pageInfo`.
 * **Chyby:** `court/list/invalidDtoIn` (400), `court/list/venueDoesNotExist` (404).
 
@@ -174,7 +174,7 @@ Hodnocení (průměr recenzí) zatím venue/list ani venue/get nevrací. Recenze
 * **Práva:** Návštěvník i Hráč.
 * **dtoIn (query):** `courtId` (UUID), `date` (`YYYY-MM-DD`, místní datum v Praze).
 * **dtoOut:** `courtId, venueId, date, dayOfWeek` (1–7, Po–Ne), `openTime, closeTime` (`"HH:MM"`, `null` když je v ten den zavřeno), `slotList: [{ startTime, endTime, startAt, endAt, free }]`. `startTime`/`endTime` jsou místní `"HH:MM"`, `startAt`/`endAt` okamžik v ISO 8601 (UTC) pro `reservation/create`.
-* **Poznámka:** Sloty jsou hodinové od otevření; zbytek kratší než hodina se nevrací. Slot je obsazený, když ho aspoň částečně překrývá rezervace se stavem `ACTIVE` (zrušená termín uvolní). Slot, který už začal, není volný. Cenu slotu zatím nevrací (ceník US 7 se dělá v S2W1).
+* **Poznámka:** Sloty jsou hodinové od otevření; zbytek kratší než hodina se nevrací. Při změně času se nevrací ani hodina, která toho dne neexistuje nebo trvá dvě hodiny. Slot je obsazený, když ho aspoň částečně překrývá rezervace se stavem `ACTIVE` (zrušená termín uvolní). Slot, který už začal, není volný. Cenu slotu zatím nevrací (ceník US 7 se dělá v S2W1).
 * **Chyby:** `court/availability/invalidDtoIn` (400), `court/availability/courtDoesNotExist` (404), `court/availability/venueIsNotActive` (409), varování `court/availability/unsupportedKeys`.
 
 ## 3. Ceníky a pravidla (PriceRule)
@@ -230,6 +230,7 @@ Hodnocení (průměr recenzí) zatím venue/list ani venue/get nevrací. Recenze
 **Možné chyby:**
 - 400 – `auth/googleCallback/invalidDtoIn`
 - 401 – `auth/googleCallback/invalidGoogleToken` (neplatný nebo cizí Google token)
+- 409 – `auth/googleCallback/emailAlreadyUsed` (e-mail už patří k jinému účtu)
 - 503 – `auth/googleCallback/googleLoginUnavailable` (chybí `GOOGLE_CLIENT_ID` nebo `JWT_SECRET`)
 - 500 – `unexpectedError`
 

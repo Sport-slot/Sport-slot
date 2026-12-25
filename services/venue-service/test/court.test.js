@@ -473,6 +473,8 @@ test("POST /court/delete deletes a court for its manager", async () => {
       },
     },
 
+    reservation: { count: async () => 0 },
+
     priceRule: {
       deleteMany: async () => {
         deletedPriceRules = true;
@@ -646,6 +648,7 @@ test("POST /court/update returns uuAppErrorMap and warns about unknown keys", as
 test("POST /court/delete returns uuAppErrorMap and warns about unknown keys", async () => {
   const db = {
     $transaction: async (callback) => callback(db),
+    reservation: { count: async () => 0 },
     court: {
       findUnique: async () => ({
         id: COURT_ID,
@@ -672,4 +675,34 @@ test("POST /court/delete returns uuAppErrorMap and warns about unknown keys", as
     withExtra.body.uuAppErrorMap["court/delete/unsupportedKeys"].type,
     "warning",
   );
+});
+
+test("POST /court/delete keeps a court with upcoming reservations", async () => {
+  let query;
+  const db = {
+    $transaction: async (callback) => callback(db),
+    court: {
+      findUnique: async () => ({ id: COURT_ID, venue: { managerId: MANAGER_ID } }),
+      delete: async () => assert.fail("The court must not be deleted"),
+    },
+    priceRule: { deleteMany: async () => assert.fail("The price list must stay") },
+    reservation: { count: async (args) => ((query = args), 2) },
+  };
+
+  const response = await managerHeaders(
+    request(createAuthorizedApp(db)).post("/court/delete"),
+  ).send(DELETE_DTO);
+
+  assert.equal(response.status, 409);
+  assert.ok(response.body.uuAppErrorMap["court/delete/courtHasReservations"]);
+  assert.equal(query.where.courtId, COURT_ID);
+  assert.equal(query.where.status, "ACTIVE");
+});
+
+test("GET /court/list rejects a page larger than 100", async () => {
+  const response = await request(createApp({ db: {} }))
+    .get("/court/list")
+    .query({ venueId: VENUE_ID, pageSize: 101 });
+
+  assert.equal(response.status, 400);
 });

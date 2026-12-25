@@ -121,3 +121,15 @@ test("GET /court/availability returns 409 for a deactivated venue", async () => 
   assert.equal(response.status, 409);
   assert.ok(response.body.uuAppErrorMap["court/availability/venueIsNotActive"]);
 });
+
+test("buildSlots leaves out hours that do not last an hour on DST switch days", () => {
+  const night = { openTime: "00:00", closeTime: "05:00", reservations: [], now: new Date("2000-01-01") };
+
+  const spring = buildSlots({ ...night, date: "2099-03-29" });
+  assert.deepEqual(spring.map((slot) => slot.startTime), ["00:00", "01:00", "03:00", "04:00"]);
+
+  const autumn = buildSlots({ ...night, date: "2099-10-25" });
+  for (const slot of [...spring, ...autumn]) {
+    assert.equal(new Date(slot.endAt) - new Date(slot.startAt), 3600_000);
+  }
+});
