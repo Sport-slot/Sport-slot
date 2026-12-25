@@ -43,7 +43,7 @@ Mimo rozsah tohoto dokumentu je zobrazení hodnocení u sportoviště (průměr,
 | Chybová zpráva v dialogu | Hlášení z API nebo z validace | skrytá / zobrazená |
 | Stav na kartě rezervace | Výsledek hodnocení | „Jak se vám hrálo?“ + tlačítko / „Děkujeme za hodnocení“ / „Vaše hodnocení“ / „Tuto rezervaci už jste ohodnotili.“ |
 
-Dialog používá společný prvek `ModalShell`. Hvězdičky jsou přepínače (radio) s popisky „3 z 5 – Dobré“, ovladatelné klávesnicí a s dostatečně velkou plochou pro dotyk na mobilu. Chyby se oznamují čtečkám obrazovky (`role="alert"`).
+Dialog používá společný prvek `ModalShell`. Hvězdičky jsou přepínače (radio) s popisky „3 z 5 – Ucházející“, ovladatelné klávesnicí a s dostatečně velkou plochou pro dotyk na mobilu. Chyby se oznamují čtečkám obrazovky (`role="alert"`).
 
 ## 5. API a datové kontrakty
 
