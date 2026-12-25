@@ -297,4 +297,46 @@ describe("MyReservations", () => {
     expect(screen.getAllByText("18:00–19:00").length).toBeGreaterThan(0);
     await vi.waitFor(() => expect(document.activeElement?.id).toBe("reservation-changed-r1"));
   });
+
+  it("reloads the loaded pages after a change so paging does not skip a reservation", async () => {
+    const start = Date.UTC(2099, 0, 5, 16);
+    const startAt = new Date(start).toISOString();
+    const endAt = new Date(start + hour).toISOString();
+    const movedStart = new Date(start + hour).toISOString();
+    const movedEnd = new Date(start + 2 * hour).toISOString();
+    reservations.listMyReservations
+      .mockResolvedValueOnce(page([reservation({ startAt, endAt })], 2))
+      .mockResolvedValueOnce(page([reservation({ id: "r2", venueName: "Druhá hala" })], 2));
+    reservations.listPriceRules.mockResolvedValue([{ id: "p", courtId: "c1", dayOfWeek: 1, startTime: "00:00", endTime: "24:00", pricePerHour: 400 }]);
+    reservations.getCourtAvailability.mockResolvedValue({
+      courtId: "c1",
+      venueId: "v1",
+      date: "2099-01-05",
+      dayOfWeek: 1,
+      openTime: "17:00",
+      closeTime: "19:00",
+      slotList: [
+        { startTime: "17:00", endTime: "18:00", startAt, endAt, free: false },
+        { startTime: "18:00", endTime: "19:00", startAt: movedStart, endAt: movedEnd, free: true },
+      ],
+      uuAppErrorMap: {},
+    });
+    reservations.updateReservation.mockResolvedValue({ ...reservation({ startAt: movedStart, endAt: movedEnd, totalPrice: 400 }) });
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.open = false;
+      this.dispatchEvent(new Event("close"));
+    };
+    const user = userEvent.setup();
+    render(<MyReservations />);
+
+    await user.click(await screen.findByRole("button", { name: /^Změnit termín:/ }));
+    const dialog = screen.getByRole("dialog", { name: "Změnit termín", hidden: true });
+    await user.click(await within(dialog).findByRole("button", { name: /18:00–19:00/, hidden: true }));
+    await user.click(within(dialog).getByRole("button", { name: "Změnit termín", hidden: true }));
+
+    await screen.findByText("Termín byl změněn.");
+    expect(await screen.findByText("Druhá hala")).toBeTruthy();
+    expect(reservations.listMyReservations).toHaveBeenLastCalledWith({ period: "upcoming", pageIndex: 0 });
+    expect(screen.getAllByText("Termín byl změněn.")).toHaveLength(1);
+  });
 });

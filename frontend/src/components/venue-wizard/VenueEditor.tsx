@@ -132,6 +132,7 @@ function VenueEditForm({ venue }: { venue: VenueDetail }) {
   const [initial] = useState(() => venueFormFromDetail(venue));
   const [values, setValues] = useState<VenueFormValues>(initial);
   const [photo, setPhoto] = useState<VenuePhoto>(() => photoOf(venue.imageUrl));
+  const [photoProcessing, setPhotoProcessing] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [phase, setPhase] = useState<"idle" | "uploading" | "saving">("idle");
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -171,7 +172,7 @@ function VenueEditForm({ venue }: { venue: VenueDetail }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting || count === 0) return;
+    if (submitting || photoProcessing || count === 0) return;
     setShowErrors(true);
     setSubmitError(null);
     if (hasErrors(allErrors)) {
@@ -239,7 +240,7 @@ function VenueEditForm({ venue }: { venue: VenueDetail }) {
 
             <section aria-labelledby="edit-photo-title" className="border-t border-line pt-10">
               <h2 id="edit-photo-title" className={`${sectionTitle} mb-6`}>Fotka</h2>
-              <StepPhoto photo={photo} disabled={submitting} onChange={updatePhoto} />
+              <StepPhoto photo={photo} disabled={submitting} onChange={updatePhoto} onProcessingChange={setPhotoProcessing} />
             </section>
           </fieldset>
 
@@ -262,7 +263,7 @@ function VenueEditForm({ venue }: { venue: VenueDetail }) {
               <Link href={`/venues/${venue.id}`} className="inline-flex min-h-12 items-center rounded-full px-3 text-sm font-semibold text-muted hover:text-foreground">
                 Zrušit
               </Link>
-              <button type="submit" disabled={submitting || count === 0} className="button button-primary gap-2 disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="submit" disabled={submitting || photoProcessing || count === 0} className="button button-primary gap-2 disabled:cursor-not-allowed disabled:opacity-50">
                 {phase === "uploading" && <><CircleNotch size={18} className="animate-spin" aria-hidden="true" />Nahráváme fotku…</>}
                 {phase === "saving" && <><CircleNotch size={18} className="animate-spin" aria-hidden="true" />Ukládáme…</>}
                 {phase === "idle" && <><FloppyDisk size={18} aria-hidden="true" /> Uložit změny</>}

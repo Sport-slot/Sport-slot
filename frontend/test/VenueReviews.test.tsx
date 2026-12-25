@@ -54,6 +54,17 @@ describe("VenueReviews", () => {
     expect(api.listReviewsByVenue.mock.calls.map((call) => call[1])).toEqual([0, 1, 1]);
   });
 
+  it("shows a review only once when a new one shifts the pages", async () => {
+    api.listReviewsByVenue
+      .mockResolvedValueOnce(page([review("a", 5, "První")], 0, 3))
+      .mockResolvedValueOnce(page([review("a", 5, "První"), review("b", 3, "Druhé")], 1, 3));
+    const user = userEvent.setup();
+    render(<VenueReviews venueId="v1" />);
+    await user.click(await screen.findByRole("button", { name: "Načíst další hodnocení" }));
+    await screen.findByText("Druhé");
+    expect(screen.getAllByText("První")).toHaveLength(1);
+  });
+
   it("retries the first page after an error", async () => {
     api.listReviewsByVenue.mockRejectedValueOnce(new Error("down")).mockResolvedValueOnce(page([review("a", 2, "Ok")], 0, 1));
     const user = userEvent.setup();

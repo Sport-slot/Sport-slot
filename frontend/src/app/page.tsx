@@ -25,7 +25,7 @@ const ownerFeatures = [
 
 const faqs = [
   { question: "Co je SportSlot?", answer: "SportSlot je vznikající platforma pro rezervace sportovišť. Spojuje hráče, kteří hledají místo pro svou další hru, se správci kurtů a sportovních areálů." },
-  { question: "Můžu si už rezervovat skutečný kurt?", answer: "Zatím ne. Sportoviště, jejich kurty a otevírací dobu už můžeš procházet a hledat podle města a sportu. Online rezervace přidáme v dalším kroku." },
+  { question: "Můžu si už rezervovat skutečný kurt?", answer: "Ano. Najdi sportoviště podle města a sportu, vyber volnou hodinu a po přihlášení rezervaci potvrď. Zrušit nebo přesunout ji můžeš nejpozději 24 hodin před začátkem." },
   { question: "Jaké sporty tu najdu?", answer: "Tenis, padel, badminton, squash, volejbal, fotbal i basketbal. Konkrétní nabídka záleží na sportovištích, která se do SportSlotu zapojí." },
   { question: "Jak přidám své sportoviště?", answer: "Po přihlášení požádejte o roli správce. Jakmile ji administrátor schválí, vyplníte název, adresu, fotku, otevírací dobu a kurty v průvodci pro nové sportoviště." },
 ];

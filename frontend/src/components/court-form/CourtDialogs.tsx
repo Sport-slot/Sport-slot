@@ -147,7 +147,7 @@ export function CourtDeleteDialog({ court, onDeleted, onClose }: { court: Court;
             <li className="font-semibold text-foreground">{court.name}</li>
             <li>{court.sport}{court.surface ? ` · ${court.surface}` : ""} · {court.indoor ? "V hale" : "Venku"}</li>
           </ul>
-          <p className="mt-4 text-sm text-muted">Kurt se smaže natrvalo i s jeho ceníkem a hráči si ho už nebudou moct rezervovat. Tuto akci nelze vrátit.</p>
+          <p className="mt-4 text-sm text-muted">Kurt se smaže natrvalo i s jeho ceníkem a hráči si ho už nebudou moct rezervovat. Tuto akci nelze vrátit. Kurt s nadcházejícími rezervacemi smazat nejde.</p>
 
           {error && <ErrorNote message={error} />}
 

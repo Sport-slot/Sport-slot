@@ -33,6 +33,11 @@ const tabs: { period: ReservationPeriod; label: string }[] = [
 
 const fallbackError = "Server teď neodpovídá. Pokud byl delší dobu nečinný, probouzí se. Zkuste to za chvíli znovu.";
 
+function mergeById(current: Reservation[], next: Reservation[]): Reservation[] {
+  const nextIds = new Set(next.map(({ id }) => id));
+  return [...current.filter(({ id }) => !nextIds.has(id)), ...next];
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : fallbackError;
 }
@@ -86,7 +91,7 @@ export function MyReservations() {
     try {
       const page = await listMyReservations({ period: requestPeriod, pageIndex: nextIndex });
       setState((current) => isSameList(current)
-        ? { ...current, reservations: [...current.reservations, ...page.itemList], total: page.pageInfo.total, pageIndex: nextIndex, loadingMore: false, moreError: null }
+        ? { ...current, reservations: mergeById(current.reservations, page.itemList), total: page.pageInfo.total, pageIndex: nextIndex, loadingMore: false, moreError: null }
         : current);
     } catch (error) {
       setState((current) => isSameList(current) ? { ...current, loadingMore: false, moreError: errorMessage(error) } : current);
@@ -107,6 +112,27 @@ export function MyReservations() {
       : current);
     setChangedIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
     setFocusChanged({ id });
+    void reloadAfterMove(id);
+  }
+
+  async function reloadAfterMove(movedId: string) {
+    if (state.status !== "done" || state.loadingMore || state.reservations.length >= state.total) return;
+    const { period: requestPeriod, pageIndex } = state;
+    const update = (change: (current: Extract<LoadState, { status: "done" }>) => LoadState) =>
+      setState((current) => (current.status === "done" && current.period === requestPeriod ? change(current) : current));
+    update((current) => ({ ...current, loadingMore: true, moreError: null }));
+    try {
+      const pages = await Promise.all(
+        Array.from({ length: pageIndex + 1 }, (_, index) => listMyReservations({ period: requestPeriod, pageIndex: index })),
+      );
+      const loaded = pages.reduce<Reservation[]>((list, page) => mergeById(list, page.itemList), []);
+      update((current) => {
+        const moved = loaded.some(({ id }) => id === movedId) ? [] : current.reservations.filter(({ id }) => id === movedId);
+        return { ...current, reservations: [...loaded, ...moved], total: pages[0].pageInfo.total, loadingMore: false };
+      });
+    } catch (error) {
+      update((current) => ({ ...current, loadingMore: false, moreError: errorMessage(error) }));
+    }
   }
 
   const now = new Date();

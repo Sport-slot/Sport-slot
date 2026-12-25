@@ -82,6 +82,9 @@ export function VenueActivationButton({
         aria-labelledby={`deactivate-title-${venue.id}`}
         aria-describedby={`deactivate-description-${venue.id}`}
         onClose={() => triggerRef.current?.focus()}
+        onCancel={(event) => {
+          if (pending) event.preventDefault();
+        }}
         onClick={(event) => {
           if (event.target === event.currentTarget && !pending) dialogRef.current?.close();
         }}
