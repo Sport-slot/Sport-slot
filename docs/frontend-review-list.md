@@ -14,10 +14,10 @@ Backend endpoint je popsán v [`api-review-list-by-venue.md`](api-review-list-by
 ## 2. Uživatelský scénář
 
 1. Návštěvník otevře detail sportoviště.
-2. Pod otevírací dobou je sekce **„Hodnocení“** s počtem hodnocení.
-3. Každé hodnocení ukazuje hvězdičky (1–5), datum (pásmo Europe/Prague) a komentář, pokud ho hráč vyplnil. Nejnovější jsou nahoře.
+2. Pod otevírací dobou je sekce **„Hodnocení“** se souhrnem: průměr (např. 4,3), hvězdičky a počet hodnocení.
+3. Hodnocení jsou karty ve dvou sloupcích (na mobilu v jednom). Každé ukazuje hvězdičky (1–5), datum (pásmo Europe/Prague) a komentář, nebo „Bez komentáře.“. Nejnovější jsou nahoře.
 4. Načítá se 20 hodnocení; pokud jich je víc, tlačítko **„Načíst další hodnocení“** připojí další stránku.
-5. Bez hodnocení se zobrazí „Sportoviště zatím nikdo neohodnotil.“
+5. Bez hodnocení se zobrazí „Sportoviště zatím nikdo neohodnotil.“ s odkazem na hodnocení v Mých rezervacích. Při prvním načítání se ukáže kostra karet.
 6. Při chybě načtení se zobrazí hláška a tlačítko **„Zkusit znovu“**, které načte stejnou stránku znovu (žádná se nepřeskočí).
 
 ## 3. Implementace
@@ -31,7 +31,7 @@ Backend endpoint je popsán v [`api-review-list-by-venue.md`](api-review-list-by
 
 Hvězdičky mají pro čtečky obrazovky popisek „4 z 5 hvězdiček“, chyby se oznamují přes `role="alert"`.
 
-Průměr hodnocení se nezobrazuje: endpoint vrací jen jednu stránku, průměr z ní by byl u více než 20 hodnocení nepřesný.
+Průměr počítá backend ze všech hodnocení sportoviště (`averageRating` v odpovědi `review/listByVenue`), takže sedí i u více než 20 hodnocení.
 
 ## 4. Opravené texty
 
@@ -40,7 +40,7 @@ Průměr hodnocení se nezobrazuje: endpoint vrací jen jednu stránku, průměr
 
 ## 5. Ověření
 
-Automaticky: `npx vitest run test/VenueReviews.test.tsx` ve složce `frontend` – 4 testy (zobrazení, prázdný stav, další stránka a opakování po chybě, opakování první stránky).
+Automaticky: `npx vitest run test/VenueReviews.test.tsx` ve složce `frontend` – 5 testů (zobrazení, souhrn s průměrem, prázdný stav, další stránka a opakování po chybě, opakování první stránky).
 
 Ručně:
 

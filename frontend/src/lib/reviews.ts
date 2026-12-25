@@ -65,6 +65,7 @@ export type PublicReview = Pick<Review, "id" | "venueId" | "rating" | "comment" 
 export type ReviewListByVenueDtoOut = {
   itemList: PublicReview[];
   pageInfo: { pageIndex: number; pageSize: number; total: number };
+  averageRating?: number | null;
   uuAppErrorMap?: UuAppErrorMap;
 };
 

@@ -25,6 +25,15 @@ describe("VenueReviews", () => {
     expect(screen.queryByRole("button", { name: "Načíst další hodnocení" })).toBeNull();
   });
 
+  it("summarizes the average rating of all reviews", async () => {
+    api.listReviewsByVenue.mockResolvedValue({ ...page([review("a", 5, null)], 0, 12), averageRating: 4.3 });
+    render(<VenueReviews venueId="v1" />);
+    await screen.findByText("4,3");
+    screen.getByRole("img", { name: "4,3 z 5 hvězdiček" });
+    screen.getByText("12 hodnocení");
+    screen.getByText("Bez komentáře.");
+  });
+
   it("shows empty state", async () => {
     api.listReviewsByVenue.mockResolvedValue(page([], 0, 0));
     render(<VenueReviews venueId="v1" />);
