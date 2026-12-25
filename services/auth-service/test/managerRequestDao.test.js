@@ -65,21 +65,31 @@ describe('managerRequestDao.decide', () => {
 		])
 	})
 
-	it('rejects without changing roles or writing an approval entry', async () => {
-		const { db, audit, user } = fakeDb()
+	it('rejects without changing roles and writes the audit entry in the same transaction', async () => {
+		const { db, audit, user, transactions } = fakeDb()
 
 		const decided = await createManagerRequestDao(db).decide(REQUEST_ID, 'REJECTED', ADMIN_ID)
 
 		assert.equal(decided.status, 'REJECTED')
 		assert.deepEqual(user.roles, ['PLAYER'])
-		assert.deepEqual(audit, [])
+		assert.equal(transactions(), 1)
+		assert.deepEqual(audit, [
+			{
+				userId: ADMIN_ID,
+				action: 'managerRequest/reject',
+				entityType: 'ManagerRequest',
+				entityId: REQUEST_ID,
+				details: { targetUserId: PLAYER_ID },
+			},
+		])
 	})
 
-	it('returns null when the request was already decided', async () => {
-		const { db } = fakeDb()
+	it('returns null and writes no second audit entry when the request was already decided', async () => {
+		const { db, audit } = fakeDb()
 		const dao = createManagerRequestDao(db)
 		await dao.decide(REQUEST_ID, 'REJECTED', ADMIN_ID)
 
 		assert.equal(await dao.decide(REQUEST_ID, 'APPROVED', ADMIN_ID), null)
+		assert.equal(audit.length, 1)
 	})
 })
