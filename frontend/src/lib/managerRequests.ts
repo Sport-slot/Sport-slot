@@ -1,6 +1,7 @@
 import {
   ApiError,
   apiBaseUrl,
+  apiFetch,
   authHeaders,
   getCurrentUser,
   toApiError,
@@ -29,7 +30,7 @@ export async function listManagerRequests(status: ManagerRequestStatus): Promise
     return listManagerRequestsMock(status);
   }
 
-  const response = await fetch(`${apiBaseUrl}/managerRequest/list?${new URLSearchParams({ status })}`, {
+  const response = await apiFetch(`${apiBaseUrl}/managerRequest/list?${new URLSearchParams({ status })}`, {
     headers: authHeaders(),
   });
   if (!response.ok) {
@@ -44,7 +45,7 @@ export async function createManagerRequest(message: string): Promise<ManagerRequ
     return createManagerRequestMock(message);
   }
 
-  const response = await fetch(`${apiBaseUrl}/managerRequest/create`, {
+  const response = await apiFetch(`${apiBaseUrl}/managerRequest/create`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify(message ? { message } : {}),
@@ -60,7 +61,7 @@ export async function decideManagerRequest(id: string, decision: ManagerRequestD
     return decideManagerRequestMock(id, decision);
   }
 
-  const response = await fetch(`${apiBaseUrl}/managerRequest/${decision}`, {
+  const response = await apiFetch(`${apiBaseUrl}/managerRequest/${decision}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify({ id }),

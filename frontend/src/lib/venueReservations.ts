@@ -1,4 +1,4 @@
-import { apiBaseUrl, authHeaders, toApiError, type UuAppErrorMap } from "@/lib/api";
+import { apiBaseUrl, apiFetch, authHeaders, toApiError, type UuAppErrorMap } from "@/lib/api";
 import type { Reservation } from "@/lib/reservations";
 
 export type VenueReservation = Pick<
@@ -25,7 +25,7 @@ const hourMs = 60 * 60 * 1000;
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function listVenueReservations(venueId: string, date: string): Promise<VenueSchedule> {
-  const response = await fetch(`${apiBaseUrl}/reservation/listByVenue?${new URLSearchParams({ venueId, date })}`, {
+  const response = await apiFetch(`${apiBaseUrl}/reservation/listByVenue?${new URLSearchParams({ venueId, date })}`, {
     headers: authHeaders(),
   });
   if (!response.ok) {

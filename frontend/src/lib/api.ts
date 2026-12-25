@@ -59,13 +59,65 @@ export function authHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+type TokenPayload = { exp?: unknown; roles?: unknown };
+
+function tokenPayload(token: string): TokenPayload | null {
+  try {
+    const encoded = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload: unknown = JSON.parse(atob(encoded));
+    return payload !== null && typeof payload === "object" ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
+function isExpired(token: string): boolean {
+  const exp = tokenPayload(token)?.exp;
+  return typeof exp === "number" && exp * 1000 <= Date.now();
+}
+
+const sessionExpiredListeners = new Set<(signInNeeded: boolean) => void>();
+
+export function onSessionExpired(listener: (signInNeeded: boolean) => void): () => void {
+  sessionExpiredListeners.add(listener);
+  return () => {
+    sessionExpiredListeners.delete(listener);
+  };
+}
+
+function expireSession(signInNeeded: boolean): void {
+  clearToken();
+  for (const listener of sessionExpiredListeners) listener(signInNeeded);
+}
+
+export async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  const sentToken = headers.get("Authorization")?.replace(/^Bearer /, "");
+
+  if (sentToken && isExpired(sentToken)) {
+    headers.delete("Authorization");
+    const response = await fetch(url, { ...init, headers });
+    if (sentToken === getToken()) expireSession(response.status === 401);
+    return response;
+  }
+
+  const response = await fetch(url, init);
+  if (response.status === 401 && sentToken && sentToken === getToken()) expireSession(true);
+  return response;
+}
+
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const mockRole = process.env.NEXT_PUBLIC_MOCK_ROLE;
   if (mockRole) {
     return Object.hasOwn(mockUsers, mockRole) ? mockUsers[mockRole] : null;
   }
 
-  if (!getToken()) {
+  const token = getToken();
+  if (!token) {
+    return null;
+  }
+  if (isExpired(token)) {
+    clearToken();
     return null;
   }
 
@@ -83,7 +135,8 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!Array.isArray(user?.roles)) {
     throw new Error("GET /user/me returned a user without roles");
   }
-  return user;
+  const tokenRoles = tokenPayload(token)?.roles;
+  return Array.isArray(tokenRoles) ? { ...user, roles: user.roles.filter((role) => tokenRoles.includes(role)) } : user;
 }
 
 export type ErrorEntry = {
@@ -191,7 +244,7 @@ export async function createVenue(dtoIn: VenueCreateDtoIn): Promise<Venue> {
     return createVenueMock(dtoIn);
   }
 
-  const response = await fetch(`${apiBaseUrl}/venue/create`, {
+  const response = await apiFetch(`${apiBaseUrl}/venue/create`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify(dtoIn),
@@ -239,7 +292,7 @@ const auditPageSize = 100;
 
 export async function getAuditLogList(pageIndex = 0, pageSize = auditPageSize): Promise<AuditLogList> {
   const query = new URLSearchParams({ pageIndex: String(pageIndex), pageSize: String(pageSize) });
-  const response = await fetch(`${apiBaseUrl}/audit/list?${query}`, { headers: authHeaders() });
+  const response = await apiFetch(`${apiBaseUrl}/audit/list?${query}`, { headers: authHeaders() });
   if (!response.ok) {
     throw await toApiError(response);
   }

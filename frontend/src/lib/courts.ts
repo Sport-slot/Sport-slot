@@ -1,4 +1,4 @@
-import { apiBaseUrl, authHeaders, toApiError, type DayOfWeek, type UuAppErrorMap } from "@/lib/api";
+import { apiBaseUrl, apiFetch, authHeaders, toApiError, type DayOfWeek, type UuAppErrorMap } from "@/lib/api";
 import { isMockCourt, mockCourtAvailability } from "@/lib/reservations";
 import type { Court } from "@/lib/venues";
 
@@ -22,7 +22,7 @@ export type CreatedCourt = Court & {
 };
 
 export async function createCourt(dtoIn: CourtCreateDtoIn): Promise<CreatedCourt> {
-  const response = await fetch(`${apiBaseUrl}/court/create`, {
+  const response = await apiFetch(`${apiBaseUrl}/court/create`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify(dtoIn),
@@ -39,7 +39,7 @@ export async function updateCourt(dtoIn: {
   sport: string;
   surface: string;
   indoor: boolean; }): Promise<Court> {
-    const response = await fetch(`${apiBaseUrl}/court/update`, 
+    const response = await apiFetch(`${apiBaseUrl}/court/update`, 
       {
         method: "POST",
         headers: { "Content-Type" : "application/json",
@@ -54,7 +54,7 @@ export async function updateCourt(dtoIn: {
 }
 
 export async function deleteCourt(id: string): Promise<void> {
-  const response = await fetch(`${apiBaseUrl}/court/delete`, {
+  const response = await apiFetch(`${apiBaseUrl}/court/delete`, {
 
     method: "POST",
     headers: {"Content-Type": "application/json", 
@@ -94,7 +94,7 @@ export async function getCourtAvailability(courtId: string, date: string): Promi
   if (process.env.NEXT_PUBLIC_MOCK_ROLE && isMockCourt(courtId)) {
     return mockCourtAvailability(courtId, date);
   }
-  const response = await fetch(`${apiBaseUrl}/court/availability?${new URLSearchParams({ courtId, date })}`);
+  const response = await apiFetch(`${apiBaseUrl}/court/availability?${new URLSearchParams({ courtId, date })}`);
   if (!response.ok) {
     throw await toApiError(response);
   }

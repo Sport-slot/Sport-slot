@@ -1,4 +1,4 @@
-import { ApiError, apiBaseUrl, authHeaders, toApiError, type UuAppErrorMap } from "@/lib/api";
+import { ApiError, apiBaseUrl, apiFetch, authHeaders, toApiError, type UuAppErrorMap } from "@/lib/api";
 import type { Reservation } from "@/lib/reservations";
 
 export const maxCommentLength = 2000;
@@ -29,7 +29,7 @@ export async function createReview(dtoIn: ReviewCreateDtoIn): Promise<Review> {
     return createReviewMock(dtoIn);
   }
 
-  const response = await fetch(`${apiBaseUrl}/review/create`, {
+  const response = await apiFetch(`${apiBaseUrl}/review/create`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify(dtoIn),
@@ -70,7 +70,7 @@ export type ReviewListByVenueDtoOut = {
 };
 
 export async function listReviewsByVenue(venueId: string, pageIndex = 0): Promise<ReviewListByVenueDtoOut> {
-  const response = await fetch(`${apiBaseUrl}/review/listByVenue?${new URLSearchParams({ venueId, pageIndex: String(pageIndex) })}`);
+  const response = await apiFetch(`${apiBaseUrl}/review/listByVenue?${new URLSearchParams({ venueId, pageIndex: String(pageIndex) })}`);
   if (!response.ok) {
     throw await toApiError(response);
   }
