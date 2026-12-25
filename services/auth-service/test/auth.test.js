@@ -113,3 +113,18 @@ test('GET /user/me answers 404 for a deleted user', async () => {
 	assert.equal(response.status, 404)
 	assert.ok(response.body.uuAppErrorMap['user/me/userDoesNotExist'])
 })
+
+test('POST /auth/googleCallback refuses an e-mail that belongs to another account', async () => {
+	const { app } = createTestApp({
+		userDao: {
+			upsertByGoogleId: async () => {
+				throw Object.assign(new Error('Unique constraint failed'), { code: 'P2002' })
+			},
+		},
+	})
+
+	const response = await request(app).post('/auth/googleCallback').send({ idToken: 'valid-google-token' })
+
+	assert.equal(response.status, 409)
+	assert.ok(response.body.uuAppErrorMap['auth/googleCallback/emailAlreadyUsed'])
+})
