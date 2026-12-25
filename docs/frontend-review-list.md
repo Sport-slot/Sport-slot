@@ -17,7 +17,7 @@ Backend endpoint je popsán v [`api-review-list-by-venue.md`](api-review-list-by
 2. Pod otevírací dobou je sekce **„Hodnocení“** se souhrnem: průměr (např. 4,3), hvězdičky a počet hodnocení.
 3. Hodnocení jsou karty ve dvou sloupcích (na mobilu v jednom). Každé ukazuje hvězdičky (1–5), datum (pásmo Europe/Prague) a komentář, nebo „Bez komentáře.“. Nejnovější jsou nahoře.
 4. Načítá se 20 hodnocení; pokud jich je víc, tlačítko **„Načíst další hodnocení“** připojí další stránku.
-5. Bez hodnocení se zobrazí „Sportoviště zatím nikdo neohodnotil.“ s odkazem na hodnocení v Mých rezervacích. Při prvním načítání se ukáže kostra karet.
+5. Bez hodnocení se zobrazí „Sportoviště zatím nikdo neohodnotil.“ s nápovědou, že hodnotit jde po odehrané rezervaci v Mých rezervacích. Při prvním načítání se ukáže kostra karet.
 6. Při chybě načtení se zobrazí hláška a tlačítko **„Zkusit znovu“**, které načte stejnou stránku znovu (žádná se nepřeskočí).
 
 ## 3. Implementace
