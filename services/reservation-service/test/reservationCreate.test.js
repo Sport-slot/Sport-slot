@@ -213,3 +213,20 @@ test('POST /reservation/create warns about unsupported keys', async () => {
 		unsupportedKeyList: ['price'],
 	})
 })
+
+test('rejects a start shifted by seconds or milliseconds, which would block two slots', async () => {
+	for (const [startAt, endAt] of [
+		['2026-11-23T09:00:00.500Z', '2026-11-23T10:00:00.500Z'],
+		['2026-11-23T09:00:30Z', '2026-11-23T10:00:30Z'],
+	]) {
+		const db = fakeDb()
+		const response = await request(createApp({ db, gatewaySecret: GATEWAY_SECRET, now: () => NOW }))
+			.post('/reservation/create')
+			.set(headers())
+			.send({ courtId: COURT_ID, startAt, endAt })
+
+		assert.equal(response.status, 400)
+		assert.ok(response.body.uuAppErrorMap['reservation/create/outsideOpeningHours'])
+		assert.equal(db.calls.reservations.length, 0)
+	}
+})
