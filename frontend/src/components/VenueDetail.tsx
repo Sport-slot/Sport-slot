@@ -25,6 +25,7 @@ import { ApiError, type DayOfWeek } from "@/lib/api";
 import { dayNames, daysOfWeek } from "@/lib/venueForm";
 import { isOptimizableImage, stockVenuePhotos, venueImageSrc } from "@/lib/venueImages";
 import { FreeSlots } from "@/components/FreeSlots";
+import { VenueReviews } from "@/components/VenueReviews";
 import { capitalize, imageForSports } from "@/lib/venueVisuals";
 import { getVenue, type Court, type VenueDetail as Venue } from "@/lib/venues";
 import { DeactivatedNotice, VenueActivationButton } from "@/components/VenueManagement";
@@ -414,6 +415,8 @@ function VenueContent({ venue, backHref, onChange, onCourtsChange, }: {
           <OpeningHours venue={venue} now={now} />
         </div>
 
+        <VenueReviews venueId={venue.id} />
+
         <section aria-labelledby="location-title" className="mt-24 grid gap-10 rounded-3xl bg-surface px-6 py-10 md:mt-32 md:grid-cols-[minmax(0,1fr)_auto] md:items-end md:px-12 md:py-14">
           <div className="min-w-0">
             <h2 id="location-title" className="text-sm font-semibold text-muted">Kde to je</h2>
@@ -427,7 +430,9 @@ function VenueContent({ venue, backHref, onChange, onCourtsChange, }: {
               Navigovat <ArrowUpRight size={18} aria-hidden="true" /><span className="sr-only"> (mapa v novém okně)</span>
             </a>
             <p className="text-sm leading-6 text-muted">
-              {venue.active ? "Online rezervace tohoto sportoviště připravujeme. Zatím se domluvte přímo na místě." : "Sportoviště je dočasně mimo provoz. Rezervace nejsou dostupné."}
+              {!venue.active ? "Sportoviště je dočasně mimo provoz. Rezervace nejsou dostupné."
+                : venue.courts.length > 0 ? "Volný termín si můžete rezervovat online v sekci Volné termíny."
+                : "Online rezervace bude dostupná, jakmile správce přidá kurty."}
             </p>
           </div>
         </section>

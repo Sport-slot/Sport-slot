@@ -59,3 +59,20 @@ async function createReviewMock(dtoIn: ReviewCreateDtoIn): Promise<Review> {
     uuAppErrorMap: {},
   };
 }
+
+export type PublicReview = Pick<Review, "id" | "venueId" | "rating" | "comment" | "createdAt">;
+
+export type ReviewListByVenueDtoOut = {
+  itemList: PublicReview[];
+  pageInfo: { pageIndex: number; pageSize: number; total: number };
+  averageRating?: number | null;
+  uuAppErrorMap?: UuAppErrorMap;
+};
+
+export async function listReviewsByVenue(venueId: string, pageIndex = 0): Promise<ReviewListByVenueDtoOut> {
+  const response = await fetch(`${apiBaseUrl}/review/listByVenue?${new URLSearchParams({ venueId, pageIndex: String(pageIndex) })}`);
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+  return (await response.json()) as ReviewListByVenueDtoOut;
+}

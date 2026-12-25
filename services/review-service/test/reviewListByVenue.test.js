@@ -20,8 +20,8 @@ function review(id, rating, comment, createdAt) {
 	}
 }
 
-function fakeDb({ reviews = [], total = reviews.length } = {}) {
-	const calls = { findMany: [], count: [] }
+function fakeDb({ reviews = [], total = reviews.length, average = null } = {}) {
+	const calls = { findMany: [], count: [], aggregate: [] }
 	return {
 		calls,
 		venue: { findUnique: async ({ where }) => (where.id === VENUE_ID ? { id: VENUE_ID } : null) },
@@ -33,6 +33,10 @@ function fakeDb({ reviews = [], total = reviews.length } = {}) {
 			count: async (args) => {
 				calls.count.push(args)
 				return total
+			},
+			aggregate: async (args) => {
+				calls.aggregate.push(args)
+				return { _avg: { rating: average } }
 			},
 		},
 	}
@@ -59,6 +63,7 @@ test('GET /review/listByVenue returns the reviews of the venue without player an
 			{ id: REVIEW_1, venueId: VENUE_ID, rating: 3, comment: null, createdAt: '2026-12-11T10:00:00.000Z' },
 		],
 		pageInfo: { pageIndex: 0, pageSize: 20, total: 2 },
+		averageRating: null,
 		uuAppErrorMap: {},
 	})
 	assert.deepEqual(db.calls.findMany[0], {
@@ -68,6 +73,16 @@ test('GET /review/listByVenue returns the reviews of the venue without player an
 		take: 20,
 	})
 	assert.deepEqual(db.calls.count[0], { where: { venueId: VENUE_ID } })
+})
+
+test('GET /review/listByVenue returns the average rating of all reviews rounded to one decimal', async () => {
+	const db = fakeDb({ reviews: [review(REVIEW_1, 4, null, '2026-12-11T10:00:00Z')], total: 3, average: 4.333333 })
+
+	const response = await list(db, { venueId: VENUE_ID })
+
+	assert.equal(response.status, 200)
+	assert.equal(response.body.averageRating, 4.3)
+	assert.deepEqual(db.calls.aggregate[0], { where: { venueId: VENUE_ID }, _avg: { rating: true } })
 })
 
 test('GET /review/listByVenue pages the reviews and keeps the total', async () => {
