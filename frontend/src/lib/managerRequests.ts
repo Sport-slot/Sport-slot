@@ -2,9 +2,12 @@ import {
   ApiError,
   apiBaseUrl,
   authHeaders,
+  getCurrentUser,
   toApiError,
   type UuAppErrorMap,
 } from "@/lib/api";
+
+export const maxRequestMessageLength = 1000;
 
 export type ManagerRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type ManagerRequestDecision = "approve" | "reject";
@@ -34,6 +37,22 @@ export async function listManagerRequests(status: ManagerRequestStatus): Promise
   }
   const { itemList } = (await response.json()) as { itemList: ManagerRequest[] };
   return itemList;
+}
+
+export async function createManagerRequest(message: string): Promise<ManagerRequest> {
+  if (process.env.NEXT_PUBLIC_MOCK_ROLE) {
+    return createManagerRequestMock(message);
+  }
+
+  const response = await fetch(`${apiBaseUrl}/managerRequest/create`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify(message ? { message } : {}),
+  });
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+  return (await response.json()) as ManagerRequest;
 }
 
 export async function decideManagerRequest(id: string, decision: ManagerRequestDecision): Promise<ManagerRequest> {
@@ -103,6 +122,31 @@ async function listManagerRequestsMock(status: ManagerRequestStatus): Promise<Ma
     .filter((request) => request.status === status)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map((request) => ({ ...request }));
+}
+
+async function createManagerRequestMock(message: string): Promise<ManagerRequest> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  setTimeout(resolve, 400);
+  await promise;
+  const user = await getCurrentUser();
+  if (!user) {
+    throw new ApiError(401, "managerRequest/create/notAuthenticated", "Uživatel není přihlášen.");
+  }
+  if (mockRequests.some((request) => request.userId === user.id && request.status === "PENDING")) {
+    throw new ApiError(409, "managerRequest/create/managerRequestAlreadyPending", "Žádost už čeká na vyřízení.");
+  }
+  const request: ManagerRequest = {
+    id: crypto.randomUUID(),
+    userId: user.id,
+    message: message || null,
+    status: "PENDING",
+    decidedById: null,
+    createdAt: new Date().toISOString(),
+    decidedAt: null,
+    user: { id: user.id, email: user.email, name: user.name },
+  };
+  mockRequests.push(request);
+  return { ...request, user: undefined, uuAppErrorMap: {} };
 }
 
 async function decideManagerRequestMock(id: string, decision: ManagerRequestDecision): Promise<ManagerRequest> {

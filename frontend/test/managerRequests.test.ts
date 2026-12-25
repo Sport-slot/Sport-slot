@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, clearToken } from "@/lib/api";
-import { decideManagerRequest, listManagerRequests } from "@/lib/managerRequests";
+import { createManagerRequest, decideManagerRequest, listManagerRequests } from "@/lib/managerRequests";
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -12,6 +12,29 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("createManagerRequest", () => {
+  it("posts the message to the create endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: "id1", status: "PENDING", uuAppErrorMap: {} }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await createManagerRequest("Spravuji kurty");
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/managerRequest\/create$/);
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({ message: "Spravuji kurty" });
+  });
+
+  it("leaves an empty message out", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: "id1", status: "PENDING", uuAppErrorMap: {} }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await createManagerRequest("");
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({});
+  });
 });
 
 describe("decideManagerRequest", () => {
