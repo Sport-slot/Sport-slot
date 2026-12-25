@@ -258,3 +258,30 @@ describe("FreeSlots", () => {
 function confirmButton() {
   return within(screen.getByRole("dialog", { hidden: true })).getByRole("button", { name: "Potvrdit rezervaci", hidden: true });
 }
+
+describe("FreeSlots prices and courts", () => {
+  it("does not offer an hour whose price changes in the middle", async () => {
+    api.listPriceRules.mockResolvedValue([
+      { id: "r1", courtId: "c1", dayOfWeek: 1, startTime: "08:00", endTime: "09:30", pricePerHour: 300 },
+      { id: "r2", courtId: "c1", dayOfWeek: 1, startTime: "09:30", endTime: "20:00", pricePerHour: 450 },
+    ]);
+    render(<FreeSlots courts={courts} />);
+    expect(await screen.findByText("Bez ceny")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /09:00–10:00/ })).toBeNull();
+  });
+
+  it("offers to reload prices that failed to load", async () => {
+    api.listPriceRules.mockRejectedValueOnce(new Error("down"));
+    const user = userEvent.setup();
+    render(<FreeSlots courts={courts} />);
+    await user.click(await screen.findByRole("button", { name: "Načíst ceny znovu" }));
+    expect(await screen.findByText("450 Kč")).toBeTruthy();
+  });
+
+  it("switches to another court when the selected one is deleted", async () => {
+    const { rerender } = render(<FreeSlots courts={courts} />);
+    await screen.findByRole("list", { name: "Termíny: Dopoledne" });
+    rerender(<FreeSlots courts={courts.slice(1)} />);
+    await vi.waitFor(() => expect(api.getCourtAvailability.mock.lastCall?.[0]).toBe(courts[1].id));
+  });
+});

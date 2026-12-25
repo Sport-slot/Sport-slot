@@ -1,4 +1,4 @@
-import { apiBaseUrl, authHeaders, toApiError, type DayOfWeek, type UuAppErrorMap } from "@/lib/api";
+import { apiBaseUrl, apiFetch, authHeaders, toApiError, type DayOfWeek, type UuAppErrorMap } from "@/lib/api";
 import { isMockCourt, mockPriceRules } from "@/lib/reservations";
 import { daysOfWeek } from "@/lib/venueForm";
 
@@ -25,7 +25,7 @@ export async function listPriceRules(courtId: string): Promise<PriceRule[]> {
   if (process.env.NEXT_PUBLIC_MOCK_ROLE && isMockCourt(courtId)) {
     return mockPriceRules(courtId);
   }
-  const response = await fetch(`${apiBaseUrl}/priceRule/listByCourt?${new URLSearchParams({ courtId })}`);
+  const response = await apiFetch(`${apiBaseUrl}/priceRule/listByCourt?${new URLSearchParams({ courtId })}`);
   if (!response.ok) {
     throw await toApiError(response);
   }
@@ -33,7 +33,7 @@ export async function listPriceRules(courtId: string): Promise<PriceRule[]> {
 }
 
 export async function createPriceRule(dtoIn: PriceRuleCreateDtoIn): Promise<PriceRule> {
-  const response = await fetch(`${apiBaseUrl}/priceRule/create`, {
+  const response = await apiFetch(`${apiBaseUrl}/priceRule/create`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify(dtoIn),
@@ -109,4 +109,16 @@ export function priceGaps(openTime: string, closeTime: string, dayRules: PriceRu
   }
   if (cursor < closeTime) gaps.push({ startTime: cursor, endTime: closeTime });
   return gaps;
+}
+
+export function splitPriceHours(openTime: string, closeTime: string, dayRules: PriceRule[]): { startTime: string; endTime: string }[] {
+  const hours: { startTime: string; endTime: string }[] = [];
+  const format = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  for (let start = toMinutes(openTime); start + 60 <= toMinutes(closeTime); start += 60) {
+    const startTime = format(start);
+    const endTime = format(start + 60);
+    const covered = dayRules.some((rule) => rule.startTime <= startTime && endTime <= rule.endTime);
+    if (!covered && priceGaps(startTime, endTime, dayRules).length === 0) hours.push({ startTime, endTime });
+  }
+  return hours;
 }

@@ -43,12 +43,12 @@ function longDate(date: string): string {
   return `${longDayNames[dayOfWeekOf(date)]} ${day}. ${monthNames[month - 1]}`;
 }
 
-export function priceAt(rules: PriceRule[], dayOfWeek: DayOfWeek, startTime: string): number | undefined {
-  return rules.find((rule) => rule.dayOfWeek === dayOfWeek && rule.startTime <= startTime && startTime < rule.endTime)?.pricePerHour;
+export function priceAt(rules: PriceRule[], dayOfWeek: DayOfWeek, slot: Pick<CourtSlot, "startTime" | "endTime">): number | undefined {
+  return rules.find((rule) => rule.dayOfWeek === dayOfWeek && rule.startTime <= slot.startTime && slot.endTime <= rule.endTime)?.pricePerHour;
 }
 
 export function isPriced(rules: PriceRule[] | null, dayOfWeek: DayOfWeek, slot: CourtSlot): boolean {
-  return rules === null || priceAt(rules, dayOfWeek, slot.startTime) !== undefined;
+  return rules === null || priceAt(rules, dayOfWeek, slot) !== undefined;
 }
 
 export function freeRunFrom(slots: CourtSlot[], index: number, rules: PriceRule[] | null, dayOfWeek: DayOfWeek): CourtSlot[] {
@@ -62,12 +62,16 @@ export function freeRunFrom(slots: CourtSlot[], index: number, rules: PriceRule[
 
 export function FreeSlots({ courts }: { courts: Court[] }) {
   const [today] = useState(pragueToday);
-  const [courtId, setCourtId] = useState(courts[0].id);
+  const [selectedCourtId, setSelectedCourtId] = useState(courts[0].id);
+  const court = courts.find((item) => item.id === selectedCourtId) ?? courts[0];
+  const courtId = court.id;
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const [stripStart, setStripStart] = useState(today);
   const [date, setDate] = useState(today);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<LoadState>({ status: "loading" });
-  const [rules, setRules] = useState<{ courtId: string; items: PriceRule[] } | null>(null);
+  const [rules, setRules] = useState<{ courtId: string; items: PriceRule[] | null } | null>(null);
+  const [rulesAttempt, setRulesAttempt] = useState(0);
   const [booking, setBooking] = useState<Booking | null>(null);
   const [selectedHours, setSelectedHours] = useState(1);
   const [bookingDone, setBookingDone] = useState(false);
@@ -98,21 +102,33 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
         if (active) setRules({ courtId, items });
       })
       .catch(() => {
-        if (active) setRules({ courtId, items: [] });
+        if (active) setRules({ courtId, items: null });
       });
     return () => {
       active = false;
     };
-  }, [courtId]);
+  }, [courtId, rulesAttempt]);
 
   function pickCourt(id: string) {
-    setCourtId(id);
+    setSelectedCourtId(id);
     setBooking(null);
   }
 
   function pickDate(day: string) {
     setDate(day);
     setBooking(null);
+  }
+
+  function reloadRules() {
+    setRules(null);
+    setRulesAttempt((count) => count + 1);
+  }
+
+  function closeBooking() {
+    setBooking(null);
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) headingRef.current?.focus();
+    });
   }
 
   function refresh() {
@@ -133,11 +149,11 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
   }
 
   const priceRules = rules?.courtId === courtId ? rules.items : null;
-  const court = courts.find((item) => item.id === courtId) ?? courts[0];
+  const rulesFailed = rules?.courtId === courtId && rules.items === null;
 
   return (
     <section aria-labelledby="free-slots-title" className="mt-16 md:mt-20">
-      <h3 id="free-slots-title" className="font-display text-xl leading-snug font-semibold tracking-[-.02em] md:text-2xl">Volné termíny</h3>
+      <h3 ref={headingRef} tabIndex={-1} id="free-slots-title" className="outline-none font-display text-xl leading-snug font-semibold tracking-[-.02em] md:text-2xl">Volné termíny</h3>
 
       {courts.length > 1 && (
         <div role="group" aria-label="Kurt" className="-mx-5 mt-5 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:flex-wrap md:px-0">
@@ -171,6 +187,14 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
             </button>
           </div>
         )}
+        {rulesFailed && (
+          <div role="alert" className="mb-6 flex flex-wrap items-center gap-4 rounded-xl border border-line p-4 text-sm">
+            <p className="flex-1">Ceny se nepodařilo načíst, bez nich nejde rezervaci potvrdit.</p>
+            <button type="button" onClick={reloadRules} className="button button-outline min-h-11 gap-2 px-4 py-2">
+              Načíst ceny znovu <ArrowClockwise size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
         {state.status === "done" && (
           <DaySlots
             availability={state.availability}
@@ -186,9 +210,10 @@ export function FreeSlots({ courts }: { courts: Court[] }) {
           key={`${booking.court.id}-${booking.slots[0].startAt}`}
           booking={booking}
           rules={priceRules}
+          rulesFailed={rulesFailed}
           onHoursChange={setSelectedHours}
           onBooked={() => setBookingDone(true)}
-          onClose={() => setBooking(null)}
+          onClose={closeBooking}
           onAvailabilityChanged={refresh}
         />
       )}
@@ -298,7 +323,7 @@ export function DaySlots({
             <ul aria-label={`Termíny: ${group.label}`} className={`mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 ${picking ? "" : "lg:grid-cols-4"}`}>
               {group.slots.map((slot) => {
                 const index = availability.slotList.indexOf(slot);
-                const price = rules === null ? undefined : priceAt(rules, availability.dayOfWeek, slot.startTime);
+                const price = rules === null ? undefined : priceAt(rules, availability.dayOfWeek, slot);
                 const current = slotState(slot, now, isPriced(rules, availability.dayOfWeek, slot));
                 const selected = selectedStartAts.includes(slot.startAt);
                 const own = currentStartAts?.some((startAt) => Date.parse(startAt) === Date.parse(slot.startAt)) ?? false;
@@ -354,6 +379,7 @@ export function DaySlots({
 function BookingDialog({
   booking,
   rules,
+  rulesFailed,
   onHoursChange,
   onBooked,
   onClose,
@@ -361,6 +387,7 @@ function BookingDialog({
 }: {
   booking: Booking;
   rules: PriceRule[] | null;
+  rulesFailed: boolean;
   onHoursChange: (hours: number) => void;
   onBooked: () => void;
   onClose: () => void;
@@ -380,7 +407,7 @@ function BookingDialog({
   }, []);
 
   const slots = booking.slots.slice(0, hours);
-  const prices = rules === null ? [] : slots.map((slot) => priceAt(rules, booking.dayOfWeek, slot.startTime));
+  const prices = rules === null ? [] : slots.map((slot) => priceAt(rules, booking.dayOfWeek, slot));
   const total = rules !== null && prices.every((price): price is number => price !== undefined) ? prices.reduce((sum, price) => sum + price, 0) : undefined;
   const titleId = "booking-dialog-title";
 
@@ -496,7 +523,7 @@ function BookingDialog({
             </div>
             <div className="flex items-center justify-between gap-4 border-t border-line pt-3">
               <dt className="text-muted">Orientační cena</dt>
-              <dd className="font-semibold tabular-nums">{rules === null ? "Načítám…" : total !== undefined ? formatPrice(total) : "Chybí v ceníku"}</dd>
+              <dd className="font-semibold tabular-nums">{rulesFailed ? "Nepodařilo se načíst" : rules === null ? "Načítám…" : total !== undefined ? formatPrice(total) : "Chybí v ceníku"}</dd>
             </div>
           </dl>
 

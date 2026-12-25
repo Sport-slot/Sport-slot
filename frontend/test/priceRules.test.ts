@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findOverlap, parsePrice, priceGaps, rulesByDay, validatePriceRule, type PriceRule } from "@/lib/priceRules";
+import { findOverlap, parsePrice, priceGaps, rulesByDay, splitPriceHours, validatePriceRule, type PriceRule } from "@/lib/priceRules";
 
 const rule = (overrides: Partial<PriceRule>): PriceRule => ({
   id: "r1",
@@ -79,5 +79,17 @@ describe("priceGaps", () => {
   it("returns nothing when rules cover the whole day and the whole day when there are none", () => {
     expect(priceGaps("07:00", "16:00", [rule({})])).toEqual([]);
     expect(priceGaps("08:00", "20:00", [])).toEqual([{ startTime: "08:00", endTime: "20:00" }]);
+  });
+});
+
+describe("splitPriceHours", () => {
+  it("finds hours whose price changes in the middle", () => {
+    const rules = [rule({ startTime: "08:00", endTime: "16:30" }), rule({ id: "r2", startTime: "16:30", endTime: "20:00" })];
+    expect(splitPriceHours("08:00", "20:00", rules)).toEqual([{ startTime: "16:00", endTime: "17:00" }]);
+  });
+
+  it("ignores hours without a price and boundaries on the grid", () => {
+    const rules = [rule({ startTime: "08:30", endTime: "16:30" }), rule({ id: "r2", startTime: "16:30", endTime: "20:30" })];
+    expect(splitPriceHours("08:30", "22:30", rules)).toEqual([]);
   });
 });

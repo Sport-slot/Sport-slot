@@ -13,6 +13,7 @@ import {
   parsePrice,
   priceGaps,
   sortPriceRules,
+  splitPriceHours,
   toMinutes,
   validatePriceRule,
   type PriceRule,
@@ -165,6 +166,12 @@ function PricingEditor({ venue, court, initialRules }: { venue: VenueDetail; cou
   }) : [];
   const gapCount = venue.openingHours.reduce((count, hours) => count + priceGaps(hours.openTime, hours.closeTime, rules.filter((rule) => rule.dayOfWeek === hours.dayOfWeek)).length, 0);
 
+  const splitHours = [...venue.openingHours]
+    .sort((a, b) => a.dayOfWeek - b.dayOfWeek)
+    .flatMap((hours) =>
+      splitPriceHours(hours.openTime, hours.closeTime, rules.filter((rule) => rule.dayOfWeek === hours.dayOfWeek)).map((hour) => `${shortDayNames[hours.dayOfWeek]} ${hour.startTime}–${hour.endTime}`),
+    );
+
   function update(patch: Partial<PriceRuleFormValues>) {
     setValues((current) => ({ ...current, ...patch }));
     setTouched(true);
@@ -235,6 +242,13 @@ function PricingEditor({ venue, court, initialRules }: { venue: VenueDetail; cou
           {rules.length === 0 ? "Zatím bez ceníku" : gapCount === 0 ? "Celá otevírací doba má cenu" : `${gapCount} ${gapCount === 1 ? "úsek" : gapCount <= 4 ? "úseky" : "úseků"} bez ceny`}
         </p>
       </div>
+
+      {splitHours.length > 0 && (
+        <p role="status" className="mt-6 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+          <WarningCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+          Tyto hodiny nejde rezervovat, protože se v nich cena mění uprostřed: {splitHours.join(", ")}. Hranice cen nastavte na začátek rezervační hodiny.
+        </p>
+      )}
 
       {venue.courts.length > 1 && (
         <nav aria-label="Kurty sportoviště" className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:flex-wrap md:px-0">
