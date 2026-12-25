@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowClockwise, Check, CircleNotch, UserPlus, WarningCircle, X } from "@phosphor-icons/react";
 import { ApiError } from "@/lib/api";
 import { ModalShell } from "@/components/ModalShell";
@@ -46,6 +46,11 @@ export function ManagerRequests() {
   const [attempt, setAttempt] = useState(0);
   const [confirming, setConfirming] = useState<{ item: ManagerRequest; name: string; decision: ManagerRequestDecision } | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (notice) noticeRef.current?.focus();
+  }, [notice]);
 
   useEffect(() => {
     let active = true;
@@ -129,12 +134,12 @@ export function ManagerRequests() {
       </div>
 
       {notice?.tone === "success" && (
-        <p role="status" className="mt-4 flex items-center gap-2 text-sm text-brand-900 dark:text-ball">
+        <p ref={noticeRef} tabIndex={-1} role="status" className="mt-4 flex items-center gap-2 text-sm text-brand-900 outline-none dark:text-ball">
           <Check size={16} aria-hidden="true" /> {notice.text}
         </p>
       )}
       {notice?.tone === "error" && (
-        <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
+        <p ref={noticeRef} tabIndex={-1} role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-800 outline-none dark:bg-red-950/40 dark:text-red-300">
           <WarningCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{notice.text}
         </p>
       )}

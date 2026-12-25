@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { X } from "@phosphor-icons/react";
 import { LogoMark } from "@/components/Logo";
@@ -8,20 +8,21 @@ import { SignInPanel } from "@/components/GoogleSignIn";
 import { useAuth } from "@/lib/auth";
 
 export function LoginDialog() {
-  const { user, loginOpen, loginReason, closeLogin } = useAuth();
+  const { user, sessionExpired, loginOpen, loginReason, closeLogin } = useAuth();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const pathname = usePathname();
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (loginOpen && !user && !dialog.open) dialog.showModal();
-    if ((!loginOpen || user) && dialog.open) dialog.close();
-  }, [loginOpen, user]);
+    const signedIn = Boolean(user) && !sessionExpired;
+    if (loginOpen && !signedIn && !dialog.open) dialog.showModal();
+    if ((!loginOpen || signedIn) && dialog.open) dialog.close();
+  }, [loginOpen, user, sessionExpired]);
 
   const lastPathname = useRef(pathname);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (lastPathname.current === pathname) return;
     lastPathname.current = pathname;
     closeLogin();

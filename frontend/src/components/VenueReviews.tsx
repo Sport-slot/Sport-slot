@@ -36,7 +36,7 @@ export function VenueReviews({ venueId }: { venueId: string }) {
     listReviewsByVenue(venueId, pageIndex)
       .then((dtoOut) => {
         if (cancelled) return;
-        setReviews((current) => (pageIndex === 0 ? dtoOut.itemList : [...current, ...dtoOut.itemList]));
+        setReviews((current) => (pageIndex === 0 ? dtoOut.itemList : [...current.filter(({ id }) => !dtoOut.itemList.some((item) => item.id === id)), ...dtoOut.itemList]));
         setTotal(dtoOut.pageInfo.total);
         if (dtoOut.averageRating !== undefined) setAverage(dtoOut.averageRating);
         setStatus("done");

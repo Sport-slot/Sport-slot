@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { authHeaders, clearToken, getAllAuditLogs, getCurrentUser, setToken, toApiError, type AuditLogItem } from "@/lib/api";
+import { apiFetch, authHeaders, clearToken, getAllAuditLogs, getCurrentUser, getToken, onSessionExpired, setToken, toApiError, type AuditLogItem } from "@/lib/api";
 import { listVenues } from "@/lib/venues";
 
 function jsonResponse(body: unknown, status = 200) {
@@ -51,6 +51,55 @@ describe("getCurrentUser", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({}, 401)));
     expect(await getCurrentUser()).toBeNull();
     expect(authHeaders()).toEqual({});
+  });
+});
+
+function jwt(payload: Record<string, unknown>) {
+  const encode = (value: unknown) => btoa(JSON.stringify(value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+  return `${encode({ alg: "HS256" })}.${encode(payload)}.signature`;
+}
+
+const inAnHour = () => Math.floor(Date.now() / 1000) + 3600;
+const anHourAgo = () => Math.floor(Date.now() / 1000) - 3600;
+
+describe("roles of the current user", () => {
+  it("leaves out a role the token does not carry yet", async () => {
+    setToken(jwt({ exp: inAnHour(), roles: ["PLAYER"] }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ id: "u1", name: "Petr", email: "p@example.com", roles: ["PLAYER", "MANAGER"] })));
+    expect((await getCurrentUser())?.roles).toEqual(["PLAYER"]);
+  });
+});
+
+describe("expired session", () => {
+  async function run(token: string, status: number) {
+    setToken(token);
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({}, status));
+    vi.stubGlobal("fetch", fetchMock);
+    const listener = vi.fn();
+    const unsubscribe = onSessionExpired(listener);
+    const response = await apiFetch("/x", { headers: authHeaders() });
+    unsubscribe();
+    return { response, listener, headers: new Headers(fetchMock.mock.calls[0][1].headers) };
+  }
+
+  it("asks for a new sign-in when the server refuses the token", async () => {
+    const { listener } = await run(jwt({ exp: inAnHour() }), 401);
+    expect(listener).toHaveBeenCalledWith(true);
+    expect(getToken()).toBeNull();
+  });
+
+  it("loads public data anonymously with an expired token", async () => {
+    const { response, listener, headers } = await run(jwt({ exp: anHourAgo() }), 200);
+    expect(response.ok).toBe(true);
+    expect(headers.has("Authorization")).toBe(false);
+    expect(listener).toHaveBeenCalledWith(false);
+    expect(getToken()).toBeNull();
+  });
+
+  it("keeps the session on other errors", async () => {
+    const { listener } = await run(jwt({ exp: inAnHour() }), 403);
+    expect(listener).not.toHaveBeenCalled();
+    expect(getToken()).not.toBeNull();
   });
 });
 

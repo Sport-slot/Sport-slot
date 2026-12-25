@@ -118,3 +118,18 @@ test('commands inside a mounted router keep their full name', async () => {
 	const error = await request(app).get('/court/get')
 	assert.ok(error.body.uuAppErrorMap['court/get/notAuthorized'])
 })
+
+test('text that PostgreSQL cannot store is a client error', async (t) => {
+	const log = t.mock.method(console, 'error', () => {})
+	const app = express()
+	app.get('/venue/create', () => {
+		throw new Error('Database error. Code: `22021`. Message: `invalid byte sequence for encoding "UTF8": 0x00`')
+	})
+	app.use(errorHandler)
+
+	const response = await request(app).get('/venue/create')
+	assert.equal(response.status, 400)
+	assert.ok(response.body.uuAppErrorMap['venue/create/invalidDtoIn'])
+	assert.doesNotMatch(JSON.stringify(response.body), /22021/)
+	assert.equal(log.mock.callCount(), 0)
+})

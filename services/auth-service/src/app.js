@@ -70,7 +70,16 @@ export function createApp({
 			throw new AppError('invalidGoogleToken', 'Přihlášení přes Google se nezdařilo.', 401)
 		}
 
-		const user = await userDao.upsertByGoogleId(googleUser)
+		let user
+
+		try {
+			user = await userDao.upsertByGoogleId(googleUser)
+		} catch (error) {
+			if (error?.code === 'P2002') {
+				throw new AppError('emailAlreadyUsed', 'Tento e-mail už patří k jinému účtu.', 409)
+			}
+			throw error
+		}
 
 		res.json({
 			token: await issueToken(user),
@@ -98,10 +107,9 @@ export function createApp({
 
 		res.json({ ...toUserDtoOut(user), uuAppErrorMap: unsupportedKeys(req, req.query, []) })
 	})
-		if (managerRequestDao) {
+	if (managerRequestDao) {
 		app.use(createManagerRequestRouter({ userDao, managerRequestDao, gatewaySecret }))
 	}
-
 
 	app.use(notFound)
 	app.use(errorHandler)

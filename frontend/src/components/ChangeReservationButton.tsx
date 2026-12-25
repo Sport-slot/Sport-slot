@@ -212,7 +212,7 @@ function ChangeDialogBody({
   }
 
   const dayOfWeek = state.status === "done" ? state.availability.dayOfWeek : dayOfWeekOf(date);
-  const prices = rules === null ? [] : selection.map((slot) => priceAt(rules, dayOfWeek, slot.startTime));
+  const prices = rules === null ? [] : selection.map((slot) => priceAt(rules, dayOfWeek, slot));
   const newPrice = rules !== null && selection.length > 0 && prices.every((price): price is number => price !== undefined) ? prices.reduce((sum, price) => sum + price, 0) : undefined;
   const newStartAt = selection[0]?.startAt;
   const newEndAt = selection[selection.length - 1]?.endAt;

@@ -137,7 +137,7 @@ export async function checkSlot({ db, courtId, startAt, endAt, now }) {
 	const closeMinutes = hours ? minutesOfTime(hours.closeTime) : null
 	const fitsOpeningHours =
 		hours &&
-		localStart.seconds === 0 &&
+		startAt.getTime() % 60000 === 0 &&
 		localEnd.date === localStart.date &&
 		localEnd.minutes === endMinutes &&
 		startMinutes >= openMinutes &&

@@ -20,13 +20,13 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: "SportSlot | Méně domlouvání. Více hraní.",
   description:
-    "Tvůj čas. Tvoje hra. Objev SportSlot, vznikající platformu pro rezervace tenisových kurtů, padelu a dalších sportovišť. Vyzkoušej si ukázku rezervace.",
+    "Tvůj čas. Tvoje hra. Najdi volný tenisový kurt, padel nebo jiné sportoviště a rezervuj si ho online na SportSlotu.",
   openGraph: {
     type: "website",
     locale: "cs_CZ",
     siteName: "SportSlot",
     title: "Méně domlouvání. Více hraní. | SportSlot",
-    description: "Tvůj další dobrý den začíná hrou. Objev SportSlot a vyzkoušej si ukázku rezervace.",
+    description: "Tvůj další dobrý den začíná hrou. Najdi volný kurt a rezervuj si ho na SportSlotu.",
   },
   twitter: { card: "summary_large_image" },
 };

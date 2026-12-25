@@ -26,10 +26,12 @@ export function StepPhoto({
   photo,
   disabled,
   onChange,
+  onProcessingChange,
 }: {
   photo: VenuePhoto;
   disabled: boolean;
   onChange: (photo: VenuePhoto) => void;
+  onProcessingChange: (processing: boolean) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -40,12 +42,14 @@ export function StepPhoto({
     if (!file || processing) return;
     setError(null);
     setProcessing(true);
+    onProcessingChange(true);
     try {
       onChange({ kind: "upload", image: await prepareVenueImage(file) });
     } catch (caught) {
       setError(caught instanceof ImageProcessingError ? caught.message : "Fotku se nepodařilo zpracovat. Zkuste jiný soubor.");
     } finally {
       setProcessing(false);
+      onProcessingChange(false);
       if (inputRef.current) inputRef.current.value = "";
     }
   }

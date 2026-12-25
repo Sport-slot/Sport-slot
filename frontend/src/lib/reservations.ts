@@ -1,6 +1,7 @@
 import {
   ApiError,
   apiBaseUrl,
+  apiFetch,
   authHeaders,
   toApiError,
   type UuAppErrorMap,
@@ -64,7 +65,7 @@ export async function listMyReservations({
     pageIndex: String(pageIndex),
     pageSize: String(reservationPageSize),
   });
-  const response = await fetch(`${apiBaseUrl}/reservation/listMy?${query}`, {
+  const response = await apiFetch(`${apiBaseUrl}/reservation/listMy?${query}`, {
     headers: authHeaders(),
   });
   if (!response.ok) {
@@ -78,7 +79,7 @@ export async function cancelReservation(id: string): Promise<CancelledReservatio
     return cancelReservationMock(id);
   }
 
-  const response = await fetch(`${apiBaseUrl}/reservation/cancel`, {
+  const response = await apiFetch(`${apiBaseUrl}/reservation/cancel`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify({ id }),
@@ -102,7 +103,7 @@ export async function updateReservation({
     return updateReservationMock({ id, startAt, endAt });
   }
 
-  const response = await fetch(`${apiBaseUrl}/reservation/update`, {
+  const response = await apiFetch(`${apiBaseUrl}/reservation/update`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify({ id, startAt, endAt }),
@@ -122,7 +123,7 @@ export async function createReservation({
   startAt: string;
   endAt: string;
 }): Promise<CreatedReservation> {
-  const response = await fetch(`${apiBaseUrl}/reservation/create`, {
+  const response = await apiFetch(`${apiBaseUrl}/reservation/create`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify({ courtId, startAt, endAt }),

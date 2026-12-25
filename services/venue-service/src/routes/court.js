@@ -11,7 +11,14 @@ import { managerIdFromGateway } from "../gatewayAuth.js";
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function parsePageNumber(value, defaultValue, minimum) {
+const MAX_PAGE_SIZE = 100;
+
+function parsePageNumber(
+  value,
+  defaultValue,
+  minimum,
+  maximum = Number.MAX_SAFE_INTEGER,
+) {
   if (value === undefined) return defaultValue;
 
   if (typeof value !== "string" || !/^\d+$/.test(value)) {
@@ -20,7 +27,7 @@ function parsePageNumber(value, defaultValue, minimum) {
 
   const number = Number(value);
 
-  if (!Number.isSafeInteger(number) || number < minimum) {
+  if (!Number.isSafeInteger(number) || number < minimum || number > maximum) {
     return null;
   }
 
@@ -86,14 +93,14 @@ export function createCourtRouter({
     }
 
     const pageIndex = parsePageNumber(req.query.pageIndex, 0, 0);
-    const pageSize = parsePageNumber(req.query.pageSize, 20, 1);
+    const pageSize = parsePageNumber(req.query.pageSize, 20, 1, MAX_PAGE_SIZE);
 
     if (pageIndex === null) {
       invalidValueKeyMap.pageIndex = "pageIndex musí být celé číslo od 0.";
     }
 
     if (pageSize === null) {
-      invalidValueKeyMap.pageSize = "pageSize musí být kladné celé číslo.";
+      invalidValueKeyMap.pageSize = `pageSize musí být celé číslo od 1 do ${MAX_PAGE_SIZE}.`;
     }
 
     if (
@@ -471,6 +478,19 @@ if (court.venue.managerId !== managerId ) {
 }
 
 await db.$transaction(async (tx) => {
+  const upcomingReservations = await tx.reservation.count({
+    where: { courtId: id, status: "ACTIVE", endAt: { gt: new Date() } },
+  });
+
+  if (upcomingReservations > 0) {
+    throw new AppError(
+      "courtHasReservations",
+      "Kurt má nadcházející rezervace, proto ho nelze odebrat.",
+      409,
+      { id, upcomingReservations },
+    );
+  }
+
   const deletedRules = await tx.priceRule.deleteMany({
     where: {
       courtId: id,

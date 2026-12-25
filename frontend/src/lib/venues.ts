@@ -1,5 +1,6 @@
 import {
   apiBaseUrl,
+  apiFetch,
   authHeaders,
   toApiError,
   type DayOfWeek,
@@ -64,7 +65,7 @@ export async function listVenues({
   if (city) query.set("city", city);
   if (sport) query.set("sport", sport);
 
-  const response = await fetch(`${apiBaseUrl}/venue/list?${query}`);
+  const response = await apiFetch(`${apiBaseUrl}/venue/list?${query}`);
   if (!response.ok) {
     throw await toApiError(response);
   }
@@ -72,7 +73,7 @@ export async function listVenues({
 }
 
 export async function getVenue(id: string): Promise<VenueDetail> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${apiBaseUrl}/venue/get?${new URLSearchParams({ id })}`,
     { headers: authHeaders() },
   );
@@ -85,7 +86,7 @@ export async function getVenue(id: string): Promise<VenueDetail> {
 export type VenueUpdateDtoIn = { id: string } & Partial<VenueUpdateFields>;
 
 export async function updateVenue(dtoIn: VenueUpdateDtoIn): Promise<void> {
-  const response = await fetch(`${apiBaseUrl}/venue/update`, {
+  const response = await apiFetch(`${apiBaseUrl}/venue/update`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify(dtoIn),
@@ -104,7 +105,7 @@ export type VenueActiveState = {
 };
 
 export async function setVenueActive(id: string, active: boolean): Promise<VenueActiveState> {
-  const response = await fetch(`${apiBaseUrl}/venue/setActive`, {
+  const response = await apiFetch(`${apiBaseUrl}/venue/setActive`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify({ id, active }),
@@ -128,7 +129,7 @@ export type MyVenue = {
 };
 
 export async function listMyVenues(): Promise<MyVenue[]> {
-  const response = await fetch(`${apiBaseUrl}/venue/listMine`, {
+  const response = await apiFetch(`${apiBaseUrl}/venue/listMine`, {
     headers: authHeaders(),
   });
   if (!response.ok) {

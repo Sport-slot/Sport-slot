@@ -66,6 +66,7 @@ export function VenueWizard() {
   const [draftRestored, setDraftRestored] = useState(false);
   const [values, setValues] = useState<VenueFormValues>(emptyVenueForm);
   const [photo, setPhoto] = useState<VenuePhoto>({ kind: "none" });
+  const [photoProcessing, setPhotoProcessing] = useState(false);
   const [maxVisited, setMaxVisited] = useState(0);
   const [attempted, setAttempted] = useState<Set<number>>(new Set());
   const [phase, setPhase] = useState<SubmitPhase>("idle");
@@ -199,7 +200,7 @@ export function VenueWizard() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || photoProcessing) return;
     if (current === lastStep) {
       void submit();
       return;
@@ -285,7 +286,7 @@ export function VenueWizard() {
               onHoursChange={(hours) => updateValues((v) => ({ ...v, hours }))}
             />
           )}
-          {current === 2 && <StepPhoto photo={photo} disabled={submitting} onChange={updatePhoto} />}
+          {current === 2 && <StepPhoto photo={photo} disabled={submitting} onChange={updatePhoto} onProcessingChange={setPhotoProcessing} />}
           {current === 3 && <StepReview values={values} photo={photo} disabled={submitting} onEdit={goTo} />}
         </fieldset>
 
@@ -325,7 +326,7 @@ export function VenueWizard() {
               <ArrowLeft size={17} aria-hidden="true" /> <span className="hidden sm:inline">Předchozí krok</span><span className="sm:hidden">Zpět</span>
             </button>
           )}
-          <button type="submit" disabled={submitting} className={`button gap-2 disabled:cursor-wait disabled:opacity-70 ${current === lastStep ? "button-primary" : "button-dark"}`}>
+          <button type="submit" disabled={submitting || photoProcessing} className={`button gap-2 disabled:cursor-wait disabled:opacity-70 ${current === lastStep ? "button-primary" : "button-dark"}`}>
             {phase === "uploading" && <><CircleNotch size={18} className="animate-spin" aria-hidden="true" /><span role="status">Nahráváme fotku…</span></>}
             {phase === "saving" && <><CircleNotch size={18} className="animate-spin" aria-hidden="true" /><span role="status">Ukládáme sportoviště…</span></>}
             {phase === "idle" && current === lastStep && <>Založit sportoviště <ArrowRight size={18} aria-hidden="true" /></>}

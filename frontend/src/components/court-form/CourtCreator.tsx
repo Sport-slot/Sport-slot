@@ -27,6 +27,7 @@ import { validateCourt, type FormValues } from "./validation";
 type LoadState =
   | { status: "loading" }
   | { status: "notFound" }
+  | { status: "notOwner" }
   | { status: "error"; message: string }
   | { status: "done"; venue: VenueDetail };
 
@@ -39,7 +40,7 @@ export function CourtCreator({ venueId }: { venueId: string }) {
     setState({ status: "loading" });
     getVenue(venueId)
       .then((venue) => {
-        if (active) setState({ status: "done", venue });
+        if (active) setState(venue.isOwner ? { status: "done", venue } : { status: "notOwner" });
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -82,11 +83,15 @@ export function CourtCreator({ venueId }: { venueId: string }) {
         </div>
       )}
 
-      {state.status === "notFound" && (
+      {(state.status === "notFound" || state.status === "notOwner") && (
         <div className="mt-8 flex flex-col items-center rounded-2xl border border-dashed border-line px-6 py-16 text-center">
           <span className="flex size-14 items-center justify-center rounded-full bg-surface text-muted"><MapPin size={26} aria-hidden="true" /></span>
-          <h1 className="mt-5 font-display text-2xl font-semibold">Sportoviště nenalezeno</h1>
-          <p className="mt-2 max-w-md text-muted">Kurt nejde přidat, protože odkaz je neplatný nebo sportoviště už neexistuje.</p>
+          <h1 className="mt-5 font-display text-2xl font-semibold">{state.status === "notFound" ? "Sportoviště nenalezeno" : "Kurt nemůžete přidat"}</h1>
+          <p className="mt-2 max-w-md text-muted">
+            {state.status === "notFound"
+              ? "Kurt nejde přidat, protože odkaz je neplatný nebo sportoviště už neexistuje."
+              : "Kurty může přidávat jen správce, kterému sportoviště patří."}
+          </p>
           <Link href="/venues" className="button button-dark mt-6">Prohlédnout sportoviště</Link>
         </div>
       )}

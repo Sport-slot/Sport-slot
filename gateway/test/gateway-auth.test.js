@@ -274,3 +274,26 @@ test("public court/availability is reachable without a JWT", async () => {
   assert.equal(response.body.headers["x-user-id"], undefined);
   assert.equal(response.body.headers["x-gateway-secret"], GATEWAY_SECRET);
 });
+
+test("answers 503 in the API format when a service is down", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const response = await request(
+    createApp({ ...serviceUrls, venue: "http://127.0.0.1:1" }, CONFIG),
+  )
+    .get("/api/court/list")
+    .set("Origin", "http://localhost:3000");
+
+  assert.equal(response.status, 503);
+  assert.ok(response.body.uuAppErrorMap["court/list/serviceUnavailable"]);
+  assert.doesNotMatch(response.text, /127\.0\.0\.1/);
+  assert.equal(response.headers["access-control-allow-origin"], "http://localhost:3000");
+});
+
+test("sends security headers and hides the framework", async () => {
+  for (const path of ["/health", "/api/court/list"]) {
+    const response = await request(createApp(serviceUrls, CONFIG)).get(path);
+    assert.equal(response.headers["x-content-type-options"], "nosniff");
+    assert.equal(response.headers["x-frame-options"], "DENY");
+    assert.equal(response.headers["x-powered-by"], undefined);
+  }
+});

@@ -24,6 +24,7 @@ import {
 import { ApiError, type DayOfWeek } from "@/lib/api";
 import { dayNames, daysOfWeek } from "@/lib/venueForm";
 import { isOptimizableImage, stockVenuePhotos, venueImageSrc } from "@/lib/venueImages";
+import { useAuth } from "@/lib/auth";
 import { FreeSlots } from "@/components/FreeSlots";
 import { VenueReviews } from "@/components/VenueReviews";
 import { capitalize, imageForSports } from "@/lib/venueVisuals";
@@ -127,11 +128,12 @@ function openStatus(venue: Venue, now: PragueNow): { open: boolean; label: strin
 export function VenueDetail({ id, backHref = "/venues", initialVenue }: { id: string; backHref?: string; initialVenue?: Venue }) {
   const [state, setState] = useState<LoadState>(initialVenue ? { status: "done", venue: initialVenue } : { status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const { signInCount } = useAuth();
 
   useEffect(() => {
     if (initialVenue) return;
     let active = true;
-    setState({ status: "loading" });
+    setState((current) => (current.status === "done" && current.venue.id === id ? current : { status: "loading" }));
     getVenue(id)
       .then((venue) => {
         if (active) setState({ status: "done", venue });
@@ -142,18 +144,18 @@ export function VenueDetail({ id, backHref = "/venues", initialVenue }: { id: st
           setState({ status: "notFound" });
           return;
         }
-        setState({
+        setState((current) => (current.status === "done" && current.venue.id === id ? current : {
           status: "error",
           message:
             error instanceof ApiError
               ? error.message
               : "Server teď neodpovídá. Pokud byl delší dobu nečinný, probouzí se – zkuste to za chvíli znovu.",
-        });
+        }));
       });
     return () => {
       active = false;
     };
-  }, [id, attempt, initialVenue]);
+  }, [id, attempt, initialVenue, signInCount]);
 
   if (state.status === "done") {
     return (
@@ -332,10 +334,11 @@ function VenueContent({ venue, backHref, onChange, onCourtsChange, }: {
   onChange: (patch: Pick<Venue, "active" | "deactivatedAt">) => void;
   onCourtsChange: (courts: Court[]) => void;
 }) {
-  const [selectedSport, setSelectedSport] = useState("");
+  const [pickedSport, setSelectedSport] = useState("");
   const now = usePragueNow();
   const sports = sportsOf(venue);
   const sportNames = sports.map(({ sport }) => sport);
+  const selectedSport = sportNames.includes(pickedSport) ? pickedSport : "";
   const mapHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name}, ${venue.address}, ${venue.city}`)}`;
   const courts = selectedSport ? venue.courts.filter((court) => courtSports(court).includes(selectedSport)) : venue.courts;
 
@@ -350,7 +353,7 @@ function VenueContent({ venue, backHref, onChange, onCourtsChange, }: {
         <section id="kurty" aria-labelledby="courts-title" className="mt-20 scroll-mt-28 md:mt-28">
           <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
             <div>
-              <h2 id="courts-title" className="section-heading">Kurty a hřiště</h2>
+              <h2 id="courts-title" tabIndex={-1} className="section-heading outline-none">Kurty a hřiště</h2>
               <p className="mt-3 max-w-[48ch] text-muted">
                 {venue.courts.length > 0
                   ? `${venue.courts.length} ${courtCountLabel(venue.courts.length)} pro ${sportNames.length === 1 ? "jeden sport" : `${sportNames.length} ${sportNames.length <= 4 ? "sporty" : "sportů"}`}.`
@@ -391,9 +394,10 @@ function VenueContent({ venue, backHref, onChange, onCourtsChange, }: {
                   onUpdate={(updatedCourt) => onCourtsChange(
                     venue.courts.map((item) => item.id === updatedCourt.id ? updatedCourt : item)
                   )}
-                  onDelete={(courtId) => onCourtsChange(
-                    venue.courts.filter((item) => item.id !== courtId)
-                  )}
+                  onDelete={(courtId) => {
+                    onCourtsChange(venue.courts.filter((item) => item.id !== courtId));
+                    document.getElementById("courts-title")?.focus();
+                  }}
                   
                   />
                 ))}

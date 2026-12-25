@@ -55,6 +55,7 @@ export function buildSlots({ date, openTime, closeTime, reservations, now = new 
     const endTime = timeOf(start + SLOT_MINUTES);
     const startAt = pragueTime(date, startTime);
     const endAt = pragueTime(date, endTime);
+    if (endAt - startAt !== SLOT_MINUTES * 60_000) continue;
     const taken = reservations.some((r) => r.startAt < endAt && r.endAt > startAt);
     slotList.push({
       startTime,

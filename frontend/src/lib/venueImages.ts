@@ -1,4 +1,4 @@
-import { apiBaseUrl, authHeaders, toApiError } from "@/lib/api";
+import { apiBaseUrl, apiFetch, authHeaders, toApiError } from "@/lib/api";
 
 export const acceptedImageTypes = ["image/jpeg", "image/png", "image/webp"] as const;
 export const maxSourceImageBytes = 20 * 1024 * 1024;
@@ -106,7 +106,7 @@ export async function uploadVenueImage(blob: Blob): Promise<UploadedVenueImage> 
     return { id: crypto.randomUUID(), imageUrl: URL.createObjectURL(blob) };
   }
 
-  const response = await fetch(`${apiBaseUrl}/venueImage/upload`, {
+  const response = await apiFetch(`${apiBaseUrl}/venueImage/upload`, {
     method: "POST",
     headers: { "Content-Type": blob.type, ...authHeaders() },
     body: blob,

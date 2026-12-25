@@ -57,6 +57,10 @@ export function notFound(req, res) {
 	sendError(req, res, 404, 'unknownCommand', 'Neznámý příkaz.', {})
 }
 
+function isUnstorableText(err) {
+	return /invalid byte sequence for encoding|unsupported Unicode escape sequence/.test(err?.message ?? '')
+}
+
 // Zařadit úplně na konec: app.use(errorHandler)
 // eslint-disable-next-line no-unused-vars -- Express pozná error handler podle 4 parametrů
 export function errorHandler(err, req, res, next) {
@@ -66,6 +70,9 @@ export function errorHandler(err, req, res, next) {
 	// Chyby z express.json() (nevalidní JSON, příliš velké tělo) mají expose = true a status 4xx.
 	if (err.expose && err.status >= 400 && err.status < 500) {
 		return sendError(req, res, err.status, 'invalidDtoIn', 'Vstupní data nejsou platná.', {})
+	}
+	if (isUnstorableText(err)) {
+		return sendError(req, res, 400, 'invalidDtoIn', 'Vstupní data obsahují nepovolené znaky.', {})
 	}
 	console.error(err)
 	// Detaily neočekávané chyby se klientovi neposílají, jen do logu.
