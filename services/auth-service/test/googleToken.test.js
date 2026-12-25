@@ -43,3 +43,8 @@ test('falls back to the e-mail when Google sends no name', async () => {
 	const user = await verify(await googleToken({ name: undefined }))
 	assert.equal(user.name, 'player@example.com')
 })
+
+test('shortens a name longer than the database column', async () => {
+	const user = await verify(await googleToken({ name: '😀'.repeat(200) }))
+	assert.equal([...user.name].length, 150)
+})

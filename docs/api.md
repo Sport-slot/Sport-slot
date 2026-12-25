@@ -49,6 +49,7 @@ Požadavek projde (HTTP 200), varování je v `uuAppErrorMap` s `"type": "warnin
 | 404 | `unknownCommand` | Neexistující URL. | Neznámý příkaz. |
 | 409 | `{entita}AlreadyExists` | Porušení jedinečnosti, např. `venue/create/venueAlreadyExists`, `court/create/courtAlreadyExists`. | Např. Kurt s tímto názvem už existuje. |
 | 500 | `unexpectedError` | Neočekávaná chyba serveru. Podrobnosti jen v logu služby, nikdy v odpovědi. | Neočekávaná chyba serveru. |
+| 503 | `serviceUnavailable` | Služba za gateway neodpovídá, např. se probouzí. | Služba je dočasně nedostupná. Zkuste to za chvíli znovu. |
 
 Kódy chyb jsou anglicky v camelCase. Každý command uvádí své konkrétní chyby v sekci **Seznam chyb** v Command listu.
 

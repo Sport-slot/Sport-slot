@@ -149,6 +149,24 @@ describe('booking flow through gateway, services and Postgres', { skip: !databas
 		assert.equal(status, 403)
 	})
 
+	it('refuses a start shifted by milliseconds', async () => {
+		const shifted = (time) => pragueIso(date, time).replace('.000Z', '.500Z')
+		const { status } = await stack.call('POST', '/reservation/create', {
+			token: otherPlayer.token,
+			body: { courtId, startAt: shifted('14:00'), endAt: shifted('15:00') },
+		})
+		assert.equal(status, 400)
+	})
+
+	it('keeps a court with an upcoming reservation', async () => {
+		const { status, body } = await stack.call('POST', '/court/delete', { token: manager.token, body: { id: courtId } })
+		assert.equal(status, 409)
+		assert.equal(body.uuAppErrorMap['court/delete/courtHasReservations'].paramMap.upcomingReservations, 1)
+
+		const venue = await stack.call('GET', '/venue/get', { query: { id: venueId } })
+		assert.ok(venue.body.courts.some(({ id }) => id === courtId))
+	})
+
 	it('lets the owner cancel and frees the slot again', async () => {
 		const cancel = await stack.call('POST', '/reservation/cancel', { token: player.token, body: { id: reservationId } })
 		assert.equal(cancel.status, 200)
