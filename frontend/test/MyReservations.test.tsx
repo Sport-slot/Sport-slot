@@ -296,6 +296,14 @@ describe("MyReservations", () => {
     expect(screen.queryByText("350 Kč")).toBeNull();
     expect(screen.getAllByText("18:00–19:00").length).toBeGreaterThan(0);
     await vi.waitFor(() => expect(document.activeElement?.id).toBe("reservation-changed-r1"));
+
+    // Cancelling the changed reservation replaces the change note.
+    reservations.cancelReservation.mockResolvedValue({ id: "r1", status: "CANCELLED", cancelledAt: "2026-11-26T10:00:00.000Z" });
+    await user.click(screen.getByRole("button", { name: /^Zrušit rezervaci:/ }));
+    const cancelDialog = screen.getByRole("dialog", { name: "Zrušit rezervaci?", hidden: true });
+    await user.click(within(cancelDialog).getByRole("button", { name: "Zrušit rezervaci", hidden: true }));
+    expect(await screen.findByText("Rezervace byla zrušena.")).toBeTruthy();
+    expect(screen.queryByText("Termín byl změněn.")).toBeNull();
   });
 
   it("reloads the loaded pages after a change so paging does not skip a reservation", async () => {
