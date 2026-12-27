@@ -103,6 +103,8 @@ export function MyReservations() {
       ? { ...current, reservations: current.reservations.map((reservation) => (reservation.id === id ? { ...reservation, ...patch } : reservation)) }
       : current);
     setCancelledIds((ids) => [...ids, id]);
+    // An earlier "Termín byl změněn." would contradict the cancelled card.
+    setChangedIds((ids) => ids.filter((changedId) => changedId !== id));
     setFocusCancelledId(id);
   }
 

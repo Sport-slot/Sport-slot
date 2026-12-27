@@ -15,6 +15,7 @@ tags:
   - name: Court
   - name: PriceRule
   - name: Reservation
+  - name: Review
 components:
   securitySchemes:
     bearerAuth:
@@ -884,6 +885,157 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         '401': { $ref: '#/components/responses/NotAuthenticated' }
         '403': { $ref: '#/components/responses/NotAuthorized' }
+  /api/reservation/listByVenue:
+    get:
+      tags: [Reservation]
+      summary: Správce zobrazí rezervace svého sportoviště
+      description: |
+        Jen pro roli MANAGER, který je vlastníkem sportoviště. Vrací kurty sportoviště a jejich rezervace (včetně zrušených)
+        pro jeden den v čase Europe/Prague. Bez `date` se použije dnešek.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: venueId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: date
+          in: query
+          required: false
+          schema: { type: string, format: date, example: '2026-12-28' }
+      responses:
+        '200':
+          description: Kurty sportoviště s rezervacemi daného dne
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  venueId: { type: string, format: uuid }
+                  venueName: { type: string }
+                  date: { type: string, format: date }
+                  courtList:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                        sport: { type: string }
+                        reservationList:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id: { type: string, format: uuid }
+                              playerId: { type: string, format: uuid }
+                              playerName: { type: string }
+                              startAt: { type: string, format: date-time }
+                              endAt: { type: string, format: date-time }
+                              totalPrice: { type: number, example: 300 }
+                              status: { type: string, enum: [ACTIVE, CANCELLED] }
+                              cancelledAt: { type: string, format: date-time, nullable: true }
+                  uuAppErrorMap: { $ref: '#/components/schemas/UuAppErrorMap' }
+        '400': { $ref: '#/components/responses/InvalidDtoIn' }
+        '401': { $ref: '#/components/responses/NotAuthenticated' }
+        '403': { $ref: '#/components/responses/NotAuthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/review/create:
+    post:
+      tags: [Review]
+      summary: Hráč ohodnotí sportoviště
+      description: |
+        Jen pro roli PLAYER a jen u vlastní rezervace ve stavu ACTIVE, která už skončila. Jedna rezervace má nejvýše jedno hodnocení.
+        `venueId` a `playerId` určí služba z rezervace a z přihlášení. Pravidla popisuje `docs/api.md`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reservationId, rating]
+              properties:
+                reservationId: { type: string, format: uuid }
+                rating: { type: integer, minimum: 1, maximum: 5, example: 5 }
+                comment: { type: string, maxLength: 2000, nullable: true }
+      responses:
+        '200':
+          description: Hodnocení uloženo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  reservationId: { type: string, format: uuid }
+                  venueId: { type: string, format: uuid }
+                  playerId: { type: string, format: uuid }
+                  rating: { type: integer, minimum: 1, maximum: 5 }
+                  comment: { type: string, nullable: true }
+                  createdAt: { type: string, format: date-time }
+                  uuAppErrorMap: { $ref: '#/components/schemas/UuAppErrorMap' }
+        '400':
+          description: Neplatný vstup (`invalidDtoIn`) nebo rezervace ještě neskončila (`reservationNotFinished`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/NotAuthenticated' }
+        '403': { $ref: '#/components/responses/NotAuthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Rezervace je zrušená (`reservationNotActive`) nebo už je ohodnocená (`reviewAlreadyExists`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /api/review/listByVenue:
+    get:
+      tags: [Review]
+      summary: Návštěvník zobrazí hodnocení sportoviště
+      description: Veřejné. Nejnovější hodnocení první, s průměrem za celé sportoviště. Odpověď neobsahuje `reservationId` ani `playerId`.
+      parameters:
+        - name: venueId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+          example: 00000000-0000-4000-8000-000000000105
+        - name: pageIndex
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: pageSize
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Stránka hodnocení sportoviště
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itemList:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        venueId: { type: string, format: uuid }
+                        rating: { type: integer, minimum: 1, maximum: 5 }
+                        comment: { type: string, nullable: true }
+                        createdAt: { type: string, format: date-time }
+                  pageInfo:
+                    type: object
+                    properties:
+                      pageIndex: { type: integer }
+                      pageSize: { type: integer }
+                      total: { type: integer }
+                  averageRating: { type: number, nullable: true, example: 4.5 }
+                  uuAppErrorMap: { $ref: '#/components/schemas/UuAppErrorMap' }
+        '400': { $ref: '#/components/responses/InvalidDtoIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/priceRule/create:
     post:
       tags: [PriceRule]
